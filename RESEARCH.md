@@ -834,9 +834,13 @@ repeats a query from the same socket (glibc, see [Faster failover](#faster-failo
 20–30 s for a client that does not repeat or repeats from a new socket (`dig`), while normal
 operation is unchanged (setup 1 and 4 median 10 ms). The one-time migration changes only an
 untouched package-default configuration, accepts the current explicit-port and older no-port
-default formats, preserves changed setups, and was tested in the same VM: fresh defaults become
+default formats and the IPv4-only bootstrap lists the package shipped before 2026.05.06-1 (OpenWrt
+25.12 up to 25.12.5), preserves changed setups, and was tested in the same VM: fresh defaults become
 four instances, a second run is a no-op, a changed instance is preserved with the marker set, and
-after service start UCI and running dnsmasq contain exactly `127.0.0.1#5053` through `#5056`. Do
+after service start UCI and running dnsmasq contain exactly `127.0.0.1#5053` through `#5056`. The
+check of the IPv4-only lists was tested on the router against copies of a configuration with
+those lists and of the current default, with and without `listen_port`, and with a changed bootstrap
+list, port or URL (only the untouched ones match). Do
 not add the ISP's DNS. Do not enable `--fast-dns-retry` yet; shortening the window is a separate
 measurement task in [TODO.md](TODO.md).
 
