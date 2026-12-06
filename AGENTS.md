@@ -32,8 +32,9 @@ documents do not cover.
   the last commit, or the build time when the tree had uncommitted changes (`build.sh`).
 - ucode: a syntax check is `ucode <file>` on the router (a CLI prints its usage); an rpcd plugin
   loads with `ucode -e 'loadfile("<file>")()'`. There is no `fs.statvfs`; a failed
-  `uclient-fetch -q` exits 8 on HTTP errors, 4 on connection errors and 7 on a response it cannot
-  parse (the uclient patches of this build).
+  `uclient-fetch -q` exits 8 on HTTP errors, 4 on connection errors and 7 on an invalid chunk
+  length or a header line longer than its buffer (the uclient patches of this build). A status
+  line it cannot parse ends the connection early, so that exits 4 too.
 - Update check: the hidden option `fwupdate.settings.url` points a router at a test server that
   serves a fake `release.json` (written by `.github/scripts/ax3200-release-json.py`) and an
   image. Remove it afterwards; sysupgrade keeps it.
