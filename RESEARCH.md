@@ -953,3 +953,26 @@ proxy rejoins immediately afterwards. No watchdog, service restart or default ch
 The router image at the time of this test still had the two stock proxies; the backup migration is
 for the next image, and it only changes which server dnsmasq uses, not whether a proxy's own
 upstream connection recovers.
+
+### After a reboot
+
+**Router test** (2026-12-07, Redmi AX6S on the r17 candidate, `https-dns-proxy`
+2026.10.19-r1 with `0002`/`0003`): two reboots, the boot log of dnsmasq and the service read
+afterwards.
+- **As shipped:** on a reboot the service ran its usual stop, which restored and committed the
+  dnsmasq backup (`noresolv` 0, no servers). After the boot dnsmasq read the resolv file as soon as
+  the WAN came up and used only the ISP's two servers until the proxies started, about 9 s
+  (the log jumps by the NTP step in between; the order of the lines and the uptime give the
+  length). Every query in that window went to the ISP.
+- **With `shutdown()` that leaves the settings alone while the service is enabled** (the fixed init
+  script bind-mounted over the original for the reboot only): dnsmasq used only
+  `127.0.0.1#5053`–`5056` from its first start, never read the resolv file, and the proxies
+  answered 8 s after the WAN came up. The service found its backup in place, so neither dnsmasq
+  nor the firewall had to restart once more.
+- A power cut or a sysupgrade already kept the DoH settings, and the proxies started from them as
+  usual; the change makes a reboot behave the same.
+
+**Decision:** `feeds-patches/packages/0005`. A query in the first seconds after a reboot now fails
+until the proxies run instead of going to the ISP, the same as after a power cut. A disabled
+service is still stopped and restored, so a reboot never leaves dnsmasq pointing at proxies that do
+not run.

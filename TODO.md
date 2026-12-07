@@ -131,6 +131,9 @@ to the table there.
   - **Upgrade without a reboot.** The init script maps `restart` to `reload`, and procd keeps
     instances whose command line did not change. So `apk upgrade` leaves the old binary running
     until `stop` and `start` or a reboot.
+- **https-dns-proxy `0005` (DoH servers kept across a reboot,
+  [mossdef-org/https-dns-proxy#16](https://github.com/mossdef-org/https-dns-proxy/pull/16)).** Drop
+  it once the feed of the build has the fix, and remove the `UPGRADING.md` and `AGENTS.md` rows.
 - **wifi-scripts 160 MHz DFS rule and `country_code` fix.** Drop our `hostapd.uc` rule and the
   `56d466a75d` cherry-pick once `openwrt-25.12` contains both `56d466a75d` and the cherry-pick of
   [openwrt/openwrt#26996](https://github.com/openwrt/openwrt/pull/26996); remove the corresponding
