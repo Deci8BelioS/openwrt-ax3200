@@ -24,6 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 INSTALL_DEPS=0
+DEPS_ONLY=0
 CCACHE=0
 JOBS="$(nproc)"
 
@@ -32,6 +33,10 @@ for arg in "$@"; do
     case "$arg" in
         --install-deps|-i)
             INSTALL_DEPS=1
+            ;;
+        --deps-only)
+            INSTALL_DEPS=1
+            DEPS_ONLY=1
             ;;
         --ccache)
             CCACHE=1
@@ -44,6 +49,7 @@ for arg in "$@"; do
             echo ""
             echo "Options:"
             echo "  -i, --install-deps    Install required build dependencies via apt"
+            echo "      --deps-only       Install host dependencies and exit"
             echo "      --ccache          Keep a compiler cache in .ccache, so that later builds only recompile what changed"
             echo "  -j<N>                 Number of parallel compilation jobs (default: $(nproc))"
             echo "  -h, --help            Show this help message"
@@ -59,6 +65,18 @@ echo -e "${BOLD}================================================================
 echo -e "${BOLD} OpenWrt Firmware Build System — Xiaomi AX3200 / Redmi AX6S   ${NC}"
 echo -e "${BOLD} Target: MediaTek MT7622 (ARM64 Cortex-A53)                   ${NC}"
 echo -e "${BOLD}================================================================${NC}"
+
+# Phase timings are logged in seconds; no firmware configuration is changed.
+BUILD_STARTED=$SECONDS
+PHASE_STARTED=$SECONDS
+phase_done() {
+    local elapsed=$((SECONDS - PHASE_STARTED))
+    info "TIMING: $1: ${elapsed}s"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        printf '| %s | %s s |\n' "$1" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    PHASE_STARTED=$SECONDS
+}
 
 # 1. Install dependencies if requested or if essential build tools are missing
 DEPS_PACKAGES=(
@@ -117,6 +135,11 @@ else
     fi
 fi
 
+phase_done "Host dependencies"
+if [ "$DEPS_ONLY" = 1 ]; then
+    exit 0
+fi
+
 # Ensure FORCE_UNSAFE_CONFIGURE is exported if running as root
 if [ "$(id -u)" -eq 0 ]; then
     warn "Running build as root is not recommended by OpenWrt. Setting FORCE_UNSAFE_CONFIGURE=1."
@@ -154,6 +177,7 @@ done
 
 ./scripts/feeds install -a
 success "Feeds updated and installed."
+phase_done "Feeds"
 
 # 3. Apply target configuration
 CONFIG_SEED="ax3200.config"
@@ -171,6 +195,7 @@ if [ "$CCACHE" = 1 ]; then
 fi
 make defconfig
 success "Configuration applied successfully."
+phase_done "Configuration"
 
 # 4. Synchronize kernel vermagic with official OpenWrt repository.
 # Without a valid vermagic list the firmware silently gets its own vermagic and
@@ -194,10 +219,13 @@ case "$vermagic_rc" in
         ;;
 esac
 
+phase_done "Vermagic synchronization"
+
 # 5. Pre-download source packages
 info "Pre-downloading package sources using $JOBS parallel jobs..."
 make download -j"$JOBS"
 success "Source downloads complete."
+phase_done "Source downloads"
 
 # 6. Compile firmware
 # The release of this image and the GitHub repository that publishes it, for the firmware update
@@ -227,12 +255,29 @@ if SDE=$(git log -1 --no-show-signature --format=%ct 2>/dev/null) && [ -n "$SDE"
     SDE_ARGS=("SOURCE_DATE_EPOCH=$SDE")
     info "SOURCE_DATE_EPOCH=$SDE ($(date -u -d "@$SDE" '+%F %T') UTC, $SDE_FROM)"
 fi
+# Build the host tools and cross toolchain explicitly so their timing is visible.
+# Native OpenWrt dependency checks still apply to restored cache contents.
+info "Preparing host tools (-j$JOBS)..."
+if ! make -j"$JOBS" tools/install "${SDE_ARGS[@]}"; then
+    warn "Host tools build failed; retrying with verbose output."
+    make -j1 V=s tools/install "${SDE_ARGS[@]}"
+fi
+phase_done "Host tools"
+
+info "Preparing cross toolchain (-j$JOBS)..."
+if ! make -j"$JOBS" toolchain/install "${SDE_ARGS[@]}"; then
+    warn "Toolchain build failed; retrying with verbose output."
+    make -j1 V=s toolchain/install "${SDE_ARGS[@]}"
+fi
+phase_done "Cross toolchain"
+
 info "Starting multi-threaded firmware compilation (-j$JOBS)..."
 if ! make -j"$JOBS" "${SDE_ARGS[@]}"; then
     warn "Multi-threaded build failed. Retrying in single-thread debug mode (V=s)..."
     make -j1 V=s "${SDE_ARGS[@]}"
 fi
 success "Firmware compilation finished successfully."
+phase_done "Kernel, packages and images"
 
 # Hits and misses of this build; the counters are reset afterwards, so that the next build
 # (also on GitHub Actions, which keeps .ccache between runs) shows its own
@@ -283,6 +328,8 @@ info "Generating and validating sha256sums in $TARGET_DIR..."
     sha256sum -c sha256sums
 )
 success "sha256sums generated and verified."
+phase_done "Image validation"
+info "TIMING: build script total: $((SECONDS - BUILD_STARTED))s"
 
 # 8. Print build summary
 echo ""

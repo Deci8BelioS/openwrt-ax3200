@@ -12,6 +12,10 @@ on:
         description: 'Publish a GitHub pre-release instead of artifacts only'
         type: boolean
         default: false
+      use_build_cache:
+        description: 'Reuse exact-match host tools and cross-toolchain cache'
+        type: boolean
+        default: true
       runner:
         description: 'Runner image'
         type: choice
@@ -98,6 +102,34 @@ jobs:
           key: dl-${{ hashFiles('feeds.conf.default', 'include/kernel-*', 'target/linux/generic/kernel-*') }}-${{ github.run_id }}
           restore-keys: dl-
 
+      - name: Install host dependencies
+        run: ./build.sh --deps-only
+
+      - name: Fingerprint build environment
+        id: host
+        run: |
+          {
+            printf '%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "$GITHUB_WORKSPACE"
+            cat /etc/os-release
+            dpkg-query -W -f='${Package} ${Version}\n' | LC_ALL=C sort
+          } > host-fingerprint.txt
+          echo "hash=$(sha256sum host-fingerprint.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          rm host-fingerprint.txt
+
+      # Exact-match only: cached host binaries must match the host OS, installed
+      # packages, checkout path, sources and configuration. No restore-keys.
+      - name: Restore host tools and cross toolchain
+        if: inputs.use_build_cache
+        id: build-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            staging_dir/host
+            staging_dir/toolchain-*
+            build_dir/host
+            build_dir/toolchain-*
+          key: vanilla-build-v1-${{ steps.host.outputs.hash }}-${{ hashFiles('ax3200.config', 'feeds.conf.default', 'feeds-patches/**', 'tools/**', 'toolchain/**', 'include/**', 'config/**', 'target/**', 'scripts/**', 'package/**', 'rules.mk', 'Makefile', 'Config.in', 'build.sh') }}
+
       # The compiler cache of the previous run: later builds only recompile what changed. The host
       # compiler differs between runner images, so each image has its own cache.
       - name: Restore compiler cache
@@ -112,8 +144,15 @@ jobs:
           AX3200_RELEASE: ${{ steps.tag.outputs.tag }}
           AX3200_REPO: ${{ github.repository }}
           # OpenWrt keeps the cache uncompressed; the Actions cache compresses it
-          CCACHE_MAXSIZE: 5G
-        run: ./build.sh --install-deps --ccache 2>&1 | tee build.log
+          CCACHE_MAXSIZE: 3G
+        run: |
+          {
+            echo '### Build timings'
+            echo '| Phase | Duration |'
+            echo '|---|---:|'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Exact build cache hit: ${{ steps.build-cache.outputs.cache-hit || 'false' }}"
+          ./build.sh --ccache 2>&1 | tee build.log
 
       - name: Prepare and validate artifacts
         env:
@@ -183,6 +222,8 @@ jobs:
           gh release create "$TAG" release/* --target "$GITHUB_SHA" \
             --title "OpenWrt $VER AX3200 Vanilla ($TAG)" --notes-file release-notes.md --prerelease
 
-      - name: Disk usage
+      - name: Disk and cache usage
         if: always()
-        run: df -h /
+        run: |
+          df -h /
+          du -sh dl .ccache staging_dir/host staging_dir/toolchain-* build_dir/host build_dir/toolchain-* 2>/dev/null || true
