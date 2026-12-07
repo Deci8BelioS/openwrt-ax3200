@@ -5,3 +5,9 @@ The `vanilla` branch retains Dreyk007's kernel, drivers, WED, PPE, packet steeri
 Use a fresh checkout for the first build after deleting feed patches: build.sh restores only files touched by patches still present, so an old patched feed checkout may otherwise retain stale changes. The stock package repository URLs and pinned feed revisions are unchanged. This does not establish ABI compatibility with every official package; matching vermagic alone is not proof. Verify the manifest, APK repositories, LuCI package upgrade transactions and device behavior before flashing or publishing a stable release. Do not perform blanket APK upgrades.
 
 The upstream README, UPGRADING and research documents describe the original build and may differ from this branch; this file records the branch-specific changes.
+
+## Build and verification
+
+The feed pins match the official OpenWrt v25.12.6 feeds.conf.default exactly. The official Footstrap feed includes Spanish translations; the seed selects them explicitly. The rootfs preparation copies the overlay before enabling rc.common services, so cpufreq and luci-themes should be enabled automatically; confirm on a built image and device.
+
+The manual Build AX3200 Vanilla firmware workflow uses the vanilla branch, separate release tags, and uploads artifacts by default. Publication is opt-in and pre-release only. The local build script rejects a dirty LuCI feed and checks the installed manifest for required and excluded packages. The workflow compares package names and versions with the official manifest when available. It does not prove runtime or binary compatibility. Do not update the patched https-dns-proxy backend, kernel or core networking libraries blindly; use a coherent firmware rebuild. On a test router, run apk update, inspect apk list --upgradeable, and simulate targeted LuCI upgrades before applying them. Use official signed repositories only.

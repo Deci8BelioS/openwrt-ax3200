@@ -127,11 +127,18 @@ fi
 info "Updating and installing OpenWrt package feeds..."
 ./scripts/feeds update -a
 
+# Vanilla LuCI must come from the pinned official checkout, without local changes.
+if ! git -C feeds/luci diff --quiet HEAD -- || [ -n "$(git -C feeds/luci ls-files --others --exclude-standard)" ]; then
+    error "LuCI feed has local changes. Use a fresh checkout for the Vanilla build."
+    exit 1
+fi
+
 # Fixes for feed packages: feeds-patches/<feed>/*.patch, applied in name order. A pinned feed is
 # not updated once cloned, so first restore the files the patches touch. A patch that does not
 # apply, e.g. because the feed already has it, stops the build.
 for feed_patches in feeds-patches/*/; do
     [ -d "$feed_patches" ] || continue
+    compgen -G "$feed_patches*.patch" > /dev/null || continue
     feed_dir="feeds/$(basename "$feed_patches")"
     for patch in "$feed_patches"*.patch; do
         git -C "$feed_dir" apply --numstat "$PWD/$patch" | cut -f3 | xargs -r git -C "$feed_dir" checkout -q --
@@ -256,6 +263,10 @@ if [ -n "$FACTORY_BIN" ] && [ -f "$FACTORY_BIN" ]; then
 else
     warn "factory.bin not found; skipping the factory.bin layout check."
 fi
+
+# Verify the actual installed package set, not just the configuration seed.
+manifest="$TARGET_DIR/openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s.manifest"
+python3 scripts/check-vanilla-manifest.py "$manifest"
 
 # Generate and verify sha256sums
 info "Generating and validating sha256sums in $TARGET_DIR..."
