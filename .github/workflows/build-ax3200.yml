@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (empty: v<OpenWrt version>-ax3200-vanilla-r<next number>)'
+        description: 'Release tag (empty: use workflow run number or next unused release number)'
         required: false
         default: ''
       publish_release:
@@ -78,7 +78,7 @@ jobs:
           sh -n package/base-files/files/lib/preinit/80_mount_root
           sh -n package/base-files/files/etc/uci-defaults/77_wireless
           sh -n files/etc/uci-defaults/99-custom-settings
-          python3 -m py_compile scripts/check-vanilla-manifest.py
+          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/vanilla-pycache" python3 -m py_compile scripts/check-vanilla-manifest.py
           python3 scripts/test-vanilla-wireless.py
           sh -n hook_prepare_rootfs.sh
           python3 vanilla/test-validation.py
@@ -95,7 +95,9 @@ jobs:
             tag=$INPUT_TAG
           else
             last=$(git tag -l "v${ver}-ax3200-vanilla-r*" | sed -n "s/^v${ver}-ax3200-vanilla-r\([0-9][0-9]*\)$/\1/p" | sort -n | tail -1)
-            tag="v${ver}-ax3200-vanilla-r$(( ${last:-0} + 1 ))"
+            next=$(( ${last:-0} + 1 ))
+            if [ "$GITHUB_RUN_NUMBER" -gt "$next" ]; then next="$GITHUB_RUN_NUMBER"; fi
+            tag="v${ver}-ax3200-vanilla-r$next"
           fi
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ax3200-vanilla-r[0-9]+$ ]]; then
             echo "::error::Invalid Vanilla release tag: $tag"
@@ -129,8 +131,29 @@ jobs:
           echo "hash=$(sha256sum host-fingerprint.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           rm host-fingerprint.txt
 
-      # Exact-match only: cached host binaries must match the host OS, installed
-      # packages, checkout path, sources and configuration. No restore-keys.
+      - name: Fingerprint tracked build sources
+        id: sources
+        env:
+          HOST_HASH: ${{ steps.host.outputs.hash }}
+        run: |
+          paths=(ax3200.config feeds.conf.default feeds-patches tools toolchain include config target scripts package rules.mk Makefile Config.in build.sh)
+          # Only tracked blobs and their modes, not generated pyc files or timestamps.
+          hash=$(git ls-tree -r HEAD -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          # One-time migration: the r1 cache is safe to try only with identical
+          # tracked build inputs and the exact original host fingerprint.
+          legacy=""
+          if [ "$HOST_HASH" = "02fec2693b41e51c74f6826a4869dc791c84116399df82f0887208543bf402e9" ] && \
+             git cat-file -e e6ae2f8ef19de32cb90cd46c72d0cbabbe7d697f^{commit}; then
+            original=$(git ls-tree -r e6ae2f8ef19de32cb90cd46c72d0cbabbe7d697f -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
+            if [ "$hash" = "$original" ]; then
+              legacy="vanilla-build-v1-$HOST_HASH-6eda5362ffb248a606742446c4ce138165215768b2bbfba8e9b1bb212a45140a"
+            fi
+          fi
+          echo "legacy=$legacy" >> "$GITHUB_OUTPUT"
+          echo "Tracked build-source fingerprint: $hash"
+
+      # Exact-match only, except a verified source/host-identical r1 migration.
       - name: Restore host tools and cross toolchain
         if: inputs.use_build_cache
         id: build-cache
@@ -141,7 +164,8 @@ jobs:
             staging_dir/toolchain-*
             build_dir/host
             build_dir/toolchain-*
-          key: vanilla-build-v1-${{ steps.host.outputs.hash }}-${{ hashFiles('ax3200.config', 'feeds.conf.default', 'feeds-patches/**', 'tools/**', 'toolchain/**', 'include/**', 'config/**', 'target/**', 'scripts/**', 'package/**', 'rules.mk', 'Makefile', 'Config.in', 'build.sh') }}
+          key: vanilla-build-v2-${{ steps.host.outputs.hash }}-${{ steps.sources.outputs.hash }}
+          restore-keys: ${{ steps.sources.outputs.legacy }}
 
       # The compiler cache of the previous run: later builds only recompile what changed. The host
       # compiler differs between runner images, so each image has its own cache.
@@ -164,7 +188,8 @@ jobs:
             echo '| Phase | Duration |'
             echo '|---|---:|'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "Exact build cache hit: ${{ steps.build-cache.outputs.cache-hit || 'false' }}"
+          echo "Exact v2 build cache hit: ${{ steps.build-cache.outputs.cache-hit || 'false' }}"
+          echo "Matched build cache key: ${{ steps.build-cache.outputs.cache-matched-key }}"
           ./build.sh --ccache 2>&1 | tee build.log
 
       - name: Prepare and validate artifacts
@@ -181,23 +206,60 @@ jobs:
           test -s "release/$prefix.manifest"
           python3 vanilla/protect-packages.py --manifest "release/$prefix.manifest" --report release/protected-packages.txt
 
-      - name: Compare with official target manifest and SDK kernel configuration
+      - name: Resolve official reference checksums
+        id: reference
         env:
           ver: ${{ steps.tag.outputs.ver }}
         run: |
           base="https://downloads.openwrt.org/releases/$ver/targets/mediatek/mt7622"
-          prefix="openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s"
           official="openwrt-$ver-mediatek-mt7622.manifest"
           curl --fail --location --silent --show-error --retry 2 --max-time 120 "$base/sha256sums" -o official.sha256sums
           sdk=$(awk '$2 ~ /openwrt-sdk-.*-mediatek-mt7622_.*\.Linux-x86_64\.tar\.zst$/ {sub(/^\*/, "", $2); print $2}' official.sha256sums)
           test "$(printf '%s\n' "$sdk" | wc -l)" -eq 1
           test -n "$sdk"
-          for file in "$official" "$sdk"; do
-            curl --fail --location --silent --show-error --retry 2 --max-time 600 "$base/$file" -o "$file"
-            awk -v file="$file" '{name=$2; sub(/^\*/, "", name); if (name == file) print $1 "  " name}' official.sha256sums > official-file.sha256
-            test "$(wc -l < official-file.sha256)" -eq 1
-            sha256sum -c official-file.sha256
-          done
+          sdk_hash=$(awk -v file="$sdk" '{name=$2; sub(/^\*/, "", name); if (name == file) print $1}' official.sha256sums)
+          [[ "$sdk_hash" =~ ^[0-9a-f]{64}$ ]]
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "manifest=$official" >> "$GITHUB_OUTPUT"
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+          echo "sdk_hash=$sdk_hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore official SDK archive
+        id: sdk-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: official-sdk.tar.zst
+          key: vanilla-official-sdk-${{ steps.reference.outputs.sdk_hash }}
+
+      - name: Verify or download official reference
+        env:
+          base: ${{ steps.reference.outputs.base }}
+          sdk: ${{ steps.reference.outputs.sdk }}
+          sdk_hash: ${{ steps.reference.outputs.sdk_hash }}
+          official: ${{ steps.reference.outputs.manifest }}
+        run: |
+          curl --fail --location --silent --show-error --retry 2 --max-time 120 "$base/$official" -o "$official"
+          awk -v file="$official" '{name=$2; sub(/^\*/, "", name); if (name == file) print $1 "  " name}' official.sha256sums > official-file.sha256
+          test "$(wc -l < official-file.sha256)" -eq 1
+          sha256sum -c official-file.sha256
+          if ! printf '%s  %s\n' "$sdk_hash" official-sdk.tar.zst | sha256sum -c -; then
+            rm -f official-sdk.tar.zst
+            curl --fail --location --silent --show-error --retry 2 --max-time 1800 "$base/$sdk" -o official-sdk.tar.zst
+          fi
+          printf '%s  %s\n' "$sdk_hash" official-sdk.tar.zst | sha256sum -c -
+
+      - name: Save verified official SDK archive
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: official-sdk.tar.zst
+          key: vanilla-official-sdk-${{ steps.reference.outputs.sdk_hash }}
+
+      - name: Compare with official target manifest and SDK kernel configuration
+        env:
+          official: ${{ steps.reference.outputs.manifest }}
+        run: |
+          prefix="openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s"
           cp "$official" release/official-target.manifest
           awk -F ' - ' '{print $1}' "$official" | LC_ALL=C sort -u > official.names
           awk -F ' - ' '{print $1}' "release/$prefix.manifest" | LC_ALL=C sort -u > vanilla.names
@@ -214,7 +276,7 @@ jobs:
           } > release/package-comparison.txt
           cat release/package-comparison.txt
           mkdir -p official-sdk
-          tar --zstd -xf "$sdk" -C official-sdk --wildcards '*/linux-mediatek_mt7622/linux-*/.config'
+          tar --zstd -xf official-sdk.tar.zst -C official-sdk --wildcards '*/linux-mediatek_mt7622/linux-*/.config'
           mapfile -t official_configs < <(find official-sdk -type f -path '*/linux-mediatek_mt7622/linux-*/.config')
           mapfile -t vanilla_configs < <(find build_dir -type f -path '*/linux-mediatek_mt7622/linux-*/.config')
           test "${#official_configs[@]}" -eq 1

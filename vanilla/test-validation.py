@@ -44,5 +44,13 @@ class Tests(unittest.TestCase):
                          {"CONFIG_GCC_VERSION": "150300", "CONFIG_NF_FLOW_TABLE": "y"})
         self.assertEqual([r[0] for r in rows if not r[3]], ["CONFIG_NF_FLOW_TABLE"])
 
+    def test_rust_probes_only_when_disabled(self):
+        for name in k.RUST_PROBES:
+            self.assertTrue(k.compare({name: "0"}, {name: "1"})[0][3])
+            self.assertFalse(k.compare({"CONFIG_RUST": "y", name: "0"},
+                                       {"CONFIG_RUST": "y", name: "1"})[0][3])
+        self.assertFalse(k.compare({}, {"CONFIG_RUSTC_UNREVIEWED": "y"})[0][3])
+        self.assertFalse(k.compare({}, {"CONFIG_RUST": "y"})[0][3])
+
 if __name__ == "__main__":
     unittest.main()

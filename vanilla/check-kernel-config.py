@@ -10,6 +10,11 @@ ALLOWED_EXACT = {
     "CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND",
 }
 ALLOWED_PREFIXES = ("CONFIG_CC_HAS_", "CONFIG_ZRAM_BACKEND_", "CONFIG_ZRAM_DEF_COMP")
+RUST_PROBES = {
+    "CONFIG_RUSTC_VERSION", "CONFIG_RUSTC_LLVM_VERSION",
+    "CONFIG_RUSTC_HAS_SUSPICIOUS_RUNTIME_SYMBOL_DEFINITIONS",
+    "CONFIG_RUSTC_HAS_UNNECESSARY_TRANSMUTES",
+}
 
 def load(path):
     result = {}
@@ -25,11 +30,14 @@ def load(path):
     return result
 
 def compare(official, ours):
+    rust_disabled = all(config.get("CONFIG_RUST", "n") == "n"
+                        for config in (official, ours))
     rows = []
     for key in sorted(official.keys() | ours.keys()):
         old, new = official.get(key, "n"), ours.get(key, "n")
         if old != new:
-            allowed = key in ALLOWED_EXACT or key.startswith(ALLOWED_PREFIXES)
+            allowed = (key in ALLOWED_EXACT or key.startswith(ALLOWED_PREFIXES)
+                       or (rust_disabled and key in RUST_PROBES))
             rows.append((key, old, new, allowed))
     return rows
 

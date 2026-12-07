@@ -244,7 +244,8 @@ Official kmods only work if our kernel configuration matches the official one (s
 
 * compiler: `CONFIG_GCC_VERSION`, `CONFIG_CC_VERSION_TEXT`, `CONFIG_CC_HAS_*`, `CONFIG_LD_ORPHAN_WARN_LEVEL`, `CONFIG_WERROR`;
 * `CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL` / `..._ONDEMAND`;
-* `CONFIG_ZRAM_BACKEND_*`, `CONFIG_ZRAM_DEF_COMP*`.
+* `CONFIG_ZRAM_BACKEND_*`, `CONFIG_ZRAM_DEF_COMP*`;
+* Vanilla only: the four `CONFIG_RUSTC_VERSION`, `CONFIG_RUSTC_LLVM_VERSION`, `CONFIG_RUSTC_HAS_SUSPICIOUS_RUNTIME_SYMBOL_DEFINITIONS`, `CONFIG_RUSTC_HAS_UNNECESSARY_TRANSMUTES` compiler probes, only when `CONFIG_RUST` is disabled in both configurations (observed in run 47890301782).
 
 Anything else (especially networking options) must be fixed before flashing the image.
 

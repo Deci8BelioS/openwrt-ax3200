@@ -613,3 +613,5 @@ to the table there.
 - Verify fresh Wi-Fi password generation and retained configuration upgrades, including intentionally open/disabled APs.
 - Check official signed APK repositories and simulate targeted LuCI upgrades; test both themes and DoH.
 - Keep artifacts experimental until device tests pass; no flashing without explicit owner approval.
+
+- [ ] Vanilla: test boot, fresh and retained Wi-Fi settings, official kmod loading and selective APK upgrade simulation on the actual router; validate the v2 cache on the next planned build. Offline checks for the second build passed after narrowing the Rust probe exception. The second build's internal release label remains r1.
