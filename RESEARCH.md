@@ -954,9 +954,9 @@ The router image at the time of this test still had the two stock proxies; the b
 for the next image, and it only changes which server dnsmasq uses, not whether a proxy's own
 upstream connection recovers.
 
-## Vanilla build and migration verification (pending)
+## Vanilla build and migration verification
 
-The original measurements above are preserved. No new runtime or build benchmark has been performed for Vanilla. Record cold/warm timings, SDK parity, Wi-Fi clean/retained configuration checks, DoH and targeted LuCI upgrades after the first build and approved device tests.
+The original measurements above are preserved. Build timings and the later owner-run device checks are recorded chronologically below; clean-install, long-duration and exact-hit v2 cache tests remain pending.
 
 ### First Vanilla cold build (2026-12-07)
 
@@ -965,3 +965,61 @@ GitHub Actions Ubuntu 26.04, run 47857027837, commit e6ae2f8, all three caches m
 ### Second Vanilla build and offline review (2026-12-07)
 
 Run 47890301782, commit 8e6a188: total 2h14m34s. Build script 6393 s (r1 8902 s approximately), downloads 87 s vs 923, host tools 881 vs 1174, cross toolchain 1279 vs 1717, kernel/packages/images 4047 vs 4952. Download and ccache restored; exact host/tools cache missed (host fingerprint identical, source hash differed despite identical tracked input paths). ccache hit rate 33.33%, 11191/33581, at 3 GB capacity. Official SDK verification took 24m29s including extraction, manifest comparison and checks. Four unexpected Rust compiler probes appeared; CONFIG_RUST absent in both configs. Re-running the narrowly amended comparator on the archived configs passes 18 differences, zero unexpected; regression tests reject unrelated differences and Rust-probe differences when Rust is enabled. Sysupgrade image SHA256 checks and actual SquashFS inspection confirmed all 75 APK pins, 183 world entries, official distfeeds and fresh-only guards. No runtime tests. Decision: tracked-source fingerprint with exact host match and controlled migration of r1 cache; cache the official SDK by verified SHA256, avoid rebuilding the existing image solely for validation. Warm v2 build not yet measured.
+
+### Validación de Vanilla en Redmi AX6S (2026-12-07)
+
+**Entorno y método.** Pruebas ejecutadas por el propietario sobre un Xiaomi Redmi Router AX6S real, después de instalar la imagen sysupgrade de la [ejecución 47890301782](https://github.com/Deci8BelioS/openwrt-ax3200/actions/runs/47890301782), commit `8e6a18892f4086d76b0a7608f51304b34b62609e`. OpenWrt 25.12.6 r33311-981c978eff, Linux 6.12.112, aarch64_cortex-a53, GCC 15.3.0. El fichero `/etc/ax3200_release` identifica ese commit aunque el nombre interno quedó como r1. Fuente de los resultados: salidas SSH, registros de arranque y simulaciones aportados por el propietario. No se guardan claves Wi-Fi, SSID, MAC, IP de clientes ni registros completos.
+
+**Antes de actualizar.** 183 paquetes instalados. Las 75 restricciones de `/usr/share/ax3200/protected-packages` están presentes en `/etc/apk/world` (el siguiente grep no devuelve líneas). Dos radios activas, país ES, canal 6 HT20 y canal 36 HE80; configuración personalizada observada (WPA2-CCMP y WPA2/WPA3 respectivamente). No se verificó por separado una instalación limpia ni se compararon archivos UCI byte a byte antes/después.
+
+```sh
+grep -F -x -v -f /etc/apk/world /usr/share/ax3200/protected-packages
+uci -q get 'firewall.@defaults[0].flow_offloading'       # 1
+uci -q get 'firewall.@defaults[0].flow_offloading_hw'    # 1
+uci -q get network.globals.packet_steering              # 2
+uci -q get luci.main.lang                               # es
+uci -q get luci.main.mediaurlbase                       # /luci-static/footstrap
+```
+
+**Repositorios y transacciones.** Primer `apk update`: siete índices correctos, fallo transitorio de descarga del índice target (wget: Operation not permitted, 11181 paquetes disponibles); APK rechazó simular el upgrade de LuCI por el índice ausente. El reintento cargó los ocho índices oficiales (11272 paquetes disponibles). No se usaron opciones para forzar repositorios ausentes o ignorar restricciones.
+
+| Prueba | Resultado observado |
+|---|---|
+| `apk upgrade --simulate $(apk info \| grep '^luci')` | 20 upgrades de LuCI, de 26.288.56989~75a306d a 26.339.72443~397a3fe, incluidos Footstrap, Bootstrap y traducciones ES; ningún cambio de dependencia protegida, 183 paquetes |
+| `apk list --upgradeable` después de LuCI | LuCI ya no aparece; 25 paquetes pendientes |
+| `apk upgrade --simulate` | 25 upgrades, ninguno de los 75 protegidos; 183 paquetes. Solo simulación, no recomendación de upgrade general |
+| `apk upgrade nano htop iperf3 libiperf3 bind-dig bind-libs curl libcurl4` | 8 upgrades reales completados sin error; 183 paquetes |
+| Familia ucode | 11 upgrades simulados sin cambios ajenos; los 11 confirmados instalados a 2026.07.09~b885dd0f-r3, ABI de libucode 20230711; ucode-mod-html conserva su versión independiente 1 |
+| Últimas bibliotecas | libcares, libiwinfo-data, libiwinfo20230701, libmbedtls21, px5g-mbedtls y zlib; listado posterior de actualizables vacío con índices cargados |
+| Restricciones | 75/75 presentes después de las actualizaciones y después de reiniciar |
+
+La salida de instalación real de LuCI y de las seis últimas bibliotecas no se conserva en esta prueba: su resultado se infiere de que dejaron de figurar como pendientes. No se capturó una auditoría de hashes de binarios protegidos después de actualizar; se verificaron las restricciones y la ausencia de esos paquetes en las transacciones simuladas.
+
+**Módulo oficial.** `apk add kmod-dummy` instaló la versión 6.12.112-r1 desde el repositorio oficial (184 paquetes); `modprobe dummy` terminó sin error y `lsmod | grep dummy` devolvió `dummy 12288 0`. No se capturó la creación de una interfaz dummy ni la retirada del paquete. La prueba confirma la carga de este módulo, no la compatibilidad universal de todos los kmods.
+
+**Reinicio tras las actualizaciones.** El propietario reinició el router. Acceso SSH recuperado; diagnóstico a las 22:07:36 CET, inmediatamente después del arranque. `fw4 check` pasó incluyendo la regla DoH notrack; `nslookup openwrt.org 127.0.0.1` devolvió A y AAAA. Este resultado prueba resolución DNS local, no por sí solo el transporte HTTPS de cada consulta. `nft list flowtable inet fw4 ft` mostró:
+
+```text
+flowtable ft {
+    hook ingress priority filter
+    devices = { "lan1", "lan2", "lan3", "pppoe-wan", "wan", "wl0-ap0", "wl1-ap0" }
+    flags offload
+    counter
+}
+```
+
+`dmesg | grep -i wed` mostró `mt7915e 0000:01:00.0: attaching wed device 0 version 1` a los 10.117088 s. Se verificó schedutil, rate_limit_us=10000 y net.ipv4.tcp_congestion_control=bbr. HFO está configurado y WED inicializado; no se midieron flujos acelerados, velocidad, latencia ni uso de CPU bajo carga.
+
+| Recursos (instantáneas; KiB para free) | Antes de actualizar | Después de reiniciar |
+|---|---:|---:|
+| RAM total | 242648 KiB | 242648 KiB |
+| RAM usada | 63676 KiB | 64752 KiB |
+| RAM disponible | 134888 KiB | 137308 KiB |
+| Swap | 0 | 0 |
+| Overlay usado (df -h) | 260 KiB | 4.3 MiB |
+| Overlay disponible | 78.9 MiB | 74.9 MiB |
+| SquashFS /rom | 10.0 MiB | 10.0 MiB |
+
+**Advertencias y límites.** Tras reiniciar, `apk list --upgradeable` avisó de los ocho índices ausentes en caché; regenerarlos con `apk update` antes de sacar conclusiones. El grep de restricciones siguió vacío. El registro filtrado no muestra panic, Oops ni segfault; las referencias a ramoops/crash son inicialización del registro de fallos. El aviso PCI BAR 0 failed to assign ya estaba presente al arrancar antes de actualizar y no impidió asociar el controlador Wi-Fi. Dropbear emitió Address not available al escuchar en 22 al inicio; el SSH posterior funciona, compatible con una carrera de arranque, causa no demostrada. No se necesitan cambios de firmware a partir de estas observaciones.
+
+**Decisión:** la imagen probada es apta para uso personal según las pruebas funcionales anteriores; mantener el esquema de restricciones exactas, actualizaciones selectivas y repositorios oficiales. No ampliar los bloqueos ni reconstruir únicamente por estas pruebas. Revisar periódicamente las correcciones de seguridad de paquetes fijados. Pendientes: instalación limpia y clave aleatoria en hardware, migración de AP abiertos/deshabilitados, comprobar navegación y todas las vistas LuCI tras reiniciar, confirmar DoH bajo tráfico, medir HFO/WED bajo carga, estabilidad prolongada, otros módulos y primera ejecución con caché v2. No se afirma compatibilidad universal ni validación para publicación estable.

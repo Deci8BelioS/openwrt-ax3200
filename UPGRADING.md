@@ -472,3 +472,26 @@ logread | grep -iE "error|fail" | tail -20
 ```
 
 While traffic flows through the router, `grep -c BND /sys/kernel/debug/ppe0/bind` (PPE entries) and `[HW_OFFLOAD]` entries in `/proc/net/nf_conntrack` confirm that hardware flow offloading is active. While a wired PC sends to a 5 GHz client, `tc -s filter show dev eth0 ingress` lists its `bridger` rule with `in_hw` and a growing `Sent hardware` counter.
+
+
+### Appendix C: comprobaciones específicas de Vanilla
+
+La guía anterior describe el firmware heredado. En Vanilla no se espera zram-swap, bridger ni `luci-app-tuning`. Para la segunda imagen (commit `8e6a188`, OpenWrt 25.12.6), las pruebas del propietario del 7 de diciembre de 2026 constan en [RESEARCH.md](RESEARCH.md#validación-de-vanilla-en-redmi-ax6s-2026-12-07). Repetir tras futuros cambios de firmware o feeds, sin actualizar todo de forma indiscriminada:
+
+```sh
+cat /etc/ax3200_release
+apk update                         # deben cargarse los ocho índices; no forzar errores
+apk list --upgradeable
+grep -F -x -v -f /etc/apk/world /usr/share/ax3200/protected-packages
+apk upgrade --simulate $(apk info | grep '^luci')
+apk upgrade --simulate             # solo diagnóstico: no aplicar sin revisar
+fw4 check
+nft list flowtable inet fw4 ft
+dmesg | grep -i wed
+cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
+cat /sys/devices/system/cpu/cpufreq/policy0/schedutil/rate_limit_us
+sysctl net.ipv4.tcp_congestion_control
+nslookup openwrt.org 127.0.0.1
+```
+
+El grep de restricciones ausentes debe quedar vacío; verificar también que la lista de protección no esté vacía. Revisar las transacciones completas antes de actualizar, y conservar las versiones de los paquetes protegidos. Los índices en RAM se pierden al reiniciar. La carga de kmod-dummy se comprobó en hardware, no la totalidad de la ABI; no confundir configuración de offload con medición de aceleración efectiva. La instalación limpia y los casos de migración de AP abiertos/deshabilitados siguen pendientes. No flashear ni reiniciar dispositivos sin autorización del propietario.

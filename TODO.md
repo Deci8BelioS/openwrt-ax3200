@@ -608,10 +608,17 @@ to the table there.
 
 ## Vanilla branch checklist
 
-- Build manually with cache enabled; record cold and warm timings.
-- Compare generated manifest and kernel configuration with official OpenWrt 25.12.6.
-- Verify fresh Wi-Fi password generation and retained configuration upgrades, including intentionally open/disabled APs.
-- Check official signed APK repositories and simulate targeted LuCI upgrades; test both themes and DoH.
-- Keep artifacts experimental until device tests pass; no flashing without explicit owner approval.
+Pruebas del 7 de diciembre de 2026, Redmi AX6S, imagen del commit `8e6a188` ([resultados](RESEARCH.md#validación-de-vanilla-en-redmi-ax6s-2026-12-07)).
 
-- [ ] Vanilla: test boot, fresh and retained Wi-Fi settings, official kmod loading and selective APK upgrade simulation on the actual router; validate the v2 cache on the next planned build. Offline checks for the second build passed after narrowing the Rust probe exception. The second build's internal release label remains r1.
+- [x] Compilaciones primera y segunda medidas; comparación del manifiesto y del SDK oficial, 18 diferencias permitidas tras corregir el verificador de Rust.
+- [x] Arranque en hardware real; configuración Wi-Fi personalizada observada, Footstrap y español configurados.
+- [x] Ocho índices oficiales recuperados tras reintento; simulación de 20 actualizaciones de LuCI sin tocar paquetes protegidos y lista de pendientes posterior sin LuCI.
+- [x] Actualizaciones selectivas de herramientas y ucode; 75 restricciones presentes antes y después de actualizar y reiniciar.
+- [x] Instalación y carga de `kmod-dummy` oficial; no implica compatibilidad universal.
+- [x] Reinicio posterior: SSH, firewall, DNS local, flowtable con offload, WED, schedutil y BBR comprobados.
+- [ ] Regenerar índices APK tras reiniciar antes de comprobar nuevas versiones; revisar seguridad de paquetes fijados periódicamente.
+- [ ] Verificar instalación limpia, generación de clave Wi-Fi y migración de AP intencionadamente abiertos/deshabilitados en hardware.
+- [ ] Confirmar navegación de clientes Wi-Fi, todas las vistas LuCI y ambos temas tras reiniciar; comprobar transporte DoH y recuperación de DNS bajo fallos.
+- [ ] Medir aceleración HFO/WED con tráfico real y estabilidad prolongada; ampliar pruebas de módulos oficiales si se necesitan.
+- [ ] Validar caché v2 en la próxima compilación planificada, sin reconstruir solo por documentar las pruebas.
+- [ ] Publicación experimental únicamente con aprobación del propietario; la imagen probada es apta para uso personal, no una release estable. El nombre interno de la segunda imagen sigue siendo r1.
