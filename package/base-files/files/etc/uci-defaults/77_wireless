@@ -5,6 +5,8 @@
 
 radio_en=%ENABLE%
 [ "$radio_en" != "y" ] && exit 0
+[ -f /tmp/vanilla-fresh-config ] || exit 0
+[ "$(uci -q get ax3200.defaults.applied)" = "1" ] && exit 0
 
 [ -x /sbin/wifi ] && /sbin/wifi config
 [ ! -e /etc/config/wireless ] && exit 0
@@ -12,11 +14,10 @@ radio_en=%ENABLE%
 radio_enable() {
 	local num=$1
 	local ssid='%SSID%'
-	local encryption=%ENCRYPTION%
-	local key='%KEY%'
+	local encryption='%ENCRYPTION%'
+	local key="$2"
 	local country='%COUNTRY%'
 	local band="$( uci -q get wireless.radio$num.band )"
-	uci set wireless.radio$num.disabled=0
 	uci set wireless.radio$num.cell_density='0'
 	if [ -n "$country" ]; then
 		uci set wireless.radio$num.country=$country
@@ -51,7 +52,6 @@ radio_enable() {
 		ssid="$( echo -n "$ssid" | tail -c 28 )"
 	fi
 	ssid="$( echo -n "$ssid" | sed -r 's/[\.\,:]+/-/g' )"
-	uci set wireless.default_radio$num.disabled=0
 	uci set wireless.default_radio$num.ssid="$ssid"
 	if [ "$band" = "5g" ]; then
 		uci set wireless.default_radio$num.wnm_sleep_mode='1'
@@ -59,22 +59,35 @@ radio_enable() {
 		uci set wireless.default_radio$num.dtim_period='3'
 		uci set wireless.default_radio$num.ocv='0'
 	fi
-	if [ -n "$key" ]; then
-		[ -z "$encryption" ] && encryption=psk2+ccmp
-		# 5 GHz: WPA2/WPA3 mixed mode (SAE + PSK) instead of plain psk2+ccmp
-		[ "$band" = "5g" ] && [ "$encryption" = "psk2+ccmp" ] && encryption=sae-mixed
-		uci set wireless.default_radio$num.encryption=$encryption
-		uci set wireless.default_radio$num.key="$key"
-	fi
+	[ -z "$encryption" ] && encryption=psk2+ccmp
+	# Set authentication before enabling the AP. Never fall back to an open network.
+	[ "$band" = "5g" ] && [ "$encryption" = "psk2+ccmp" ] && encryption=sae-mixed
+	case "$encryption" in psk2+ccmp|sae-mixed|psk2|sae) ;; *) return 1 ;; esac
+	uci set wireless.default_radio$num.encryption="$encryption" || return 1
+	uci set wireless.default_radio$num.key="$key" || return 1
+	uci set wireless.radio$num.disabled=0 || return 1
+	uci set wireless.default_radio$num.disabled=0 || return 1
 }
 
-for num in 0 1; do 
-	if [ "$( uci -q get wireless.radio$num.type )" != "" ]; then
-		if [ "$( uci -q get wireless.default_radio$num.key )" == "" ]; then
-			radio_enable $num
-		fi
+# Only initialize the stock, disabled OpenWrt APs on a fresh configuration.
+key=
+for num in 0 1; do
+	[ "$(uci -q get wireless.radio$num.type)" = "mac80211" ] || continue
+	[ "$(uci -q get wireless.default_radio$num)" = "wifi-iface" ] || continue
+	[ "$(uci -q get wireless.default_radio$num.device)" = "radio$num" ] || continue
+	[ "$(uci -q get wireless.default_radio$num.mode)" = "ap" ] || continue
+	[ "$(uci -q get wireless.default_radio$num.disabled)" = "1" ] || continue
+	[ "$(uci -q get wireless.default_radio$num.ssid)" = "OpenWrt" ] || continue
+	[ "$(uci -q get wireless.default_radio$num.encryption)" = "none" ] || continue
+	[ -z "$(uci -q get wireless.default_radio$num.key)" ] || continue
+	if [ -z "$key" ]; then
+		# /dev/random waits for the kernel RNG to be initialized. 96 bits of entropy.
+		key="$(hexdump -n 12 -e '12/1 "%02x"' /dev/random)" || exit 1
+		[ "${#key}" = 24 ] || exit 1
+		case "$key" in *[!0-9a-f]*) exit 1 ;; esac
 	fi
+	radio_enable "$num" "$key" || { uci -q revert wireless; exit 1; }
 done
-uci -q commit wireless
+uci -q commit wireless || exit 1
 
 exit 0

@@ -1,4 +1,17 @@
-# AGENTS.md
+# AGENTS.md — AX3200 Vanilla
+
+## Vanilla branch policy (takes precedence over inherited guidance below)
+
+- Work only on `vanilla`; do not modify `xq-25.12`. Keep upstream research and patch history.
+- Keep official LuCI source unmodified; include Footstrap, Bootstrap, Spanish and DoH, and the agreed CLI tools. Exclude bridger, tcpdump-mini and the custom LuCI apps from the image.
+- Keep `CONFIG_ALL_KMODS=y` and `KALLSYMS` disabled; compare with the official SDK before claiming module compatibility. Keep measured CPU and networking optimizations.
+- Apply new defaults only on positively identified fresh configurations. Preserve retained/restored UCI settings, including open or disabled Wi-Fi networks. Never log or embed generated Wi-Fi keys in firmware.
+- Use official signed APK repositories; simulate targeted LuCI upgrades on a test router first. No blanket upgrades or unapproved flashing/reboots.
+- Build caches are experimental until cold and warm runs are measured. Keep first builds as artifacts, publish experimental releases only with owner approval.
+- Document Vanilla changes in VANILLA.md and UPGRADING.md; user-facing additions in Spanish and code comments in English. Preserve inherited documentation as historical reference. Do not invent benchmarks.
+- Signed commits are preferred and the owner's key must not be impersonated. The GitHub connector cannot use that key: disclose unsigned commits, and never rewrite published history without explicit approval.
+
+## Inherited Dreyk007 guidance
 
 Guidance for AI coding agents (and people) working on this repository.
 
@@ -53,7 +66,7 @@ documents do not cover.
 - Follow the layout of `luci-app-tuning`: a JS view, an rpcd ucode plugin in
   `root/usr/share/rpcd/ucode/<name>.uc` returning `{ 'luci.<name>': methods }`, `menu.d`,
   `acl.d`, `po/templates/*.pot` and `po/ru/*.po`.
-- Every `_()` string needs a Russian translation. LuCI's tools keep the catalogues in sync:
+- For any new user-facing strings in Vanilla, provide Spanish translations; the inherited applications used Russian. LuCI's tools keep the catalogues in sync:
   `feeds/luci/build/i18n-scan.pl package/ax3200/<app> > package/ax3200/<app>/po/templates/<name>.pot`,
   then `feeds/luci/build/i18n-update.pl package/ax3200/<app>/po` (needs gettext). The catalogues
   are kept sorted, without `#:` locations and without line wrapping, and these tools add both:
@@ -93,10 +106,9 @@ documents do not cover.
 
 ## Commits
 
-- Work on `xq-25.12`. Commit messages: `<area>: <what>` (`build:`, `docs:`, `luci-app-tuning:`,
+- For this branch work on `vanilla`. Commit messages: `<area>: <what>` (`build:`, `docs:`, `luci-app-tuning:`,
   `mediatek: mtk_ppe:` …), a body that explains why, with measurements where they matter.
-- Commits in this fork carry no AI attribution trailers (no `Co-Authored-By`). They are signed
-  with the owner's key through the repository's git configuration; do not bypass it.
+- Commits in this fork carry no AI attribution trailers (no `Co-Authored-By`). Use the owner's signing configuration where available; see the Vanilla branch policy above.
 - Combine related commits before they are pushed. Push only when the owner asks; never rewrite
   pushed history without the owner's explicit OK.
 

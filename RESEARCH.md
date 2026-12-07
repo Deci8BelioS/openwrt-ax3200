@@ -953,3 +953,7 @@ proxy rejoins immediately afterwards. No watchdog, service restart or default ch
 The router image at the time of this test still had the two stock proxies; the backup migration is
 for the next image, and it only changes which server dnsmasq uses, not whether a proxy's own
 upstream connection recovers.
+
+## Vanilla build and migration verification (pending)
+
+The original measurements above are preserved. No new runtime or build benchmark has been performed for Vanilla. Record cold/warm timings, SDK parity, Wi-Fi clean/retained configuration checks, DoH and targeted LuCI upgrades after the first build and approved device tests.

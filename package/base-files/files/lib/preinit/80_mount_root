@@ -36,6 +36,14 @@ compose_rootfs_mount_options() {
 do_mount_root() {
 	mount_root start "$(compose_rootfs_mount_options)"
 	boot_run_hook preinit_mount_root
+	# Only a positively identified fresh configuration may receive Vanilla defaults.
+	# Check before extraction and before boot invokes wifi config. An existing
+	# wireless file (including a disabled/open network) is never treated as fresh.
+	rm -f /tmp/vanilla-fresh-config
+	if [ ! -f /sysupgrade.tgz ] && [ ! -f /tmp/sysupgrade.tar ] && \
+	   [ ! -e /etc/config/wireless ] && [ ! -e /etc/config/ax3200 ]; then
+		touch /tmp/vanilla-fresh-config
+	fi
 	[ -f /sysupgrade.tgz -o -f /tmp/sysupgrade.tar ] && {
 		echo "- config restore -"
 		cp /etc/passwd /etc/group /etc/shadow /tmp

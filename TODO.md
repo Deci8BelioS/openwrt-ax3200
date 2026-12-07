@@ -605,3 +605,11 @@ to the table there.
     hardware` grows in `tc -s filter show dev eth0 ingress`; the second one checks `976`), and a
     Wi-Fi client reconnect, `wifi` and `kill -9` of bridger must not stall traffic
     (`patches/100-…`). Switch back to the default mode afterwards.
+
+## Vanilla branch checklist
+
+- Build manually with cache enabled; record cold and warm timings.
+- Compare generated manifest and kernel configuration with official OpenWrt 25.12.6.
+- Verify fresh Wi-Fi password generation and retained configuration upgrades, including intentionally open/disabled APs.
+- Check official signed APK repositories and simulate targeted LuCI upgrades; test both themes and DoH.
+- Keep artifacts experimental until device tests pass; no flashing without explicit owner approval.

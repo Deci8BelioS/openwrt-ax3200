@@ -1,3 +1,5 @@
+> **Vanilla fork:** This document preserves the original Dreyk007 build as historical reference. For this branch's actual package selection, build instructions and migration policy, see [VANILLA.md](VANILLA.md). Do not use the inherited updater or assume its default settings apply to Vanilla.
+
 ![OpenWrt logo](include/logo.png)
 
 ### English · [Русский](README.ru.md)

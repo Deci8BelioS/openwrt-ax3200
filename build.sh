@@ -72,7 +72,7 @@ PHASE_STARTED=$SECONDS
 phase_done() {
     local elapsed=$((SECONDS - PHASE_STARTED))
     info "TIMING: $1: ${elapsed}s"
-    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    if [ "$DEPS_ONLY" = 0 ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         printf '| %s | %s s |\n' "$1" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
     fi
     PHASE_STARTED=$SECONDS

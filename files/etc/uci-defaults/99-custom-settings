@@ -25,6 +25,10 @@ if [ -n "${RELEASE:-}" ] && ! grep -q "^OPENWRT_RELEASE=.* ${RELEASE#v*-}\"$" /u
 	sed -i "s/^OPENWRT_RELEASE=\"\(.*\)\"$/OPENWRT_RELEASE=\"\1 ${RELEASE#v*-}\"/" /usr/lib/os-release
 fi
 
+# Do not migrate or replace user settings on a retained/restored configuration.
+# Release labeling above is independent of UCI.
+[ -f /tmp/vanilla-fresh-config ] || exit 0
+
 # Packet steering mode 2 replaced mode 1 as the default with the operating modes. Configurations that still
 # have the old default move to mode 2 once; with SQM on, mode 1 stays,
 # as it suits SQM better. New configurations get mode 2 below.

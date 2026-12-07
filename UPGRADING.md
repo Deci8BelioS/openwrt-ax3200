@@ -60,6 +60,21 @@ git log --oneline --no-merges $BASE..xq-25.12 --author=remittor --author='David 
 
 ### 1.2. This build's commits
 
+**Vanilla branch delta** (the original inventory below remains for upstream porting):
+
+| File | Vanilla change |
+|---|---|
+| `ax3200.config` | Official LuCI, Spanish, Footstrap, DoH, selected CLI tools; exclude custom apps, bridger, tcpdump-mini, zram-swap; enable Wi-Fi with generated credentials. |
+| `feeds-patches/luci/*`, `feeds-patches/packages/0001*,0004*` | Removed; retain the two DoH fixes. |
+| `package/base-files/files/lib/preinit/80_mount_root` | Record a fresh-config marker only before restore/wifi generation, with no backup archive or existing wireless/ax3200 configuration. |
+| `package/base-files/files/etc/uci-defaults/77_wireless` | Fresh-only Wi-Fi setup, one random 24-hex-character key shared by both bands, authentication before enabling; no fixed key. |
+| `files/etc/uci-defaults/99-custom-settings` | Fresh-only UCI defaults; remove excluded app settings and added DoH providers. |
+| `files/etc/sysctl.d/99-bbr.conf` | Remove ZRAM-specific VM settings. |
+| `files/etc/init.d/cpufreq`, `files/etc/config/cpufreq` | Standalone CPU tuning copied from the original application. |
+| `build.sh`, `scripts/check-vanilla-manifest.py`, `.github/workflows/build-ax3200.yml` | Clean LuCI check, manifest validation, experimental exact-key cache, timing, manual artifacts-first build. |
+| `AGENTS.md`, `VANILLA.md`, README/BUILDING documents, `UPGRADING.md`, `RESEARCH.md`, `TODO.md` | Branch policy, inherited history and outstanding verification. |
+
+
 **New files** (cannot conflict with upstream):
 
 | File | Purpose |
@@ -308,6 +323,8 @@ Known conflict points and how to resolve them:
 During a cherry-pick: resolve, `git add <files>`, `git cherry-pick --continue`; `git cherry-pick --skip` drops a commit that is no longer needed.
 
 ### 3.6. Re-validate every assumption of this build
+
+For Vanilla, also verify clean and retained-settings upgrades independently (including backups from stock OpenWrt, open/disabled APs, custom channels and DoH), absence of local LuCI feed patches, targeted APK upgrade simulation, kernel SDK parity and cold/warm build cache behavior. Do not apply inherited updater or custom application tests to packages not installed in Vanilla.
 
 A new series can change any of the underlying facts. Check each item before building:
 
