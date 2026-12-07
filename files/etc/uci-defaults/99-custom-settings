@@ -7,8 +7,7 @@
 # configuration: a marker is stored in /etc/config/ax3200, which sysupgrade
 # keeps together with the rest of /etc/config. This way user changes, e.g.
 # disabling flow offloading in favour of SQM, survive firmware upgrades.
-# Only the collectd include cleanup and the release name below run on every flash; the bridger
-# and packet steering defaults have their own markers.
+# Only the release name runs on every flash; packet steering has its own marker.
 #
 # Wi-Fi radio defaults are set by /etc/uci-defaults/77_wireless. The list of LuCI themes is
 # brought in line with the installed ones on every boot by /etc/init.d/luci-themes.
@@ -18,16 +17,6 @@ theme_ok() {
 	[ -f "/usr/share/ucode/luci/template/themes/${1##*/}/header.ut" ]
 }
 
-# collectd, on every flash: older builds included /etc/collectd/conf.d for the ethstat WAN
-# graph, which the interface graphs make redundant now that the switch port counters include
-# offloaded traffic. Drop that include once the directory is gone, so that the configuration
-# does not keep pointing to nothing (collectd itself silently ignores a missing include).
-if [ "$(uci -q get luci_statistics.collectd.Include)" = "/etc/collectd/conf.d" ] && \
-   [ ! -d /etc/collectd/conf.d ]; then
-	uci -q delete luci_statistics.collectd.Include
-	uci -q commit luci_statistics
-fi
-
 # On every flash: name the release of this build after the OpenWrt version, e.g. in Status ->
 # Overview -> Firmware Version (OPENWRT_RELEASE, which "ubus call system board" reports as the
 # description). The release comes from /etc/ax3200_release; a local build has none.
@@ -36,21 +25,8 @@ if [ -n "${RELEASE:-}" ] && ! grep -q "^OPENWRT_RELEASE=.* ${RELEASE#v*-}\"$" /u
 	sed -i "s/^OPENWRT_RELEASE=\"\(.*\)\"$/OPENWRT_RELEASE=\"\1 ${RELEASE#v*-}\"/" /usr/lib/os-release
 fi
 
-# bridger is installed but off by default, once per configuration (it came after the other defaults,
-# hence its own marker). It forwards wired -> 5 GHz traffic in hardware, past the airtime scheduling and
-# the queues of mac80211: much less CPU, but higher latency, and less fairness when several Wi-Fi clients
-# are busy. The Maximum throughput operating mode enables it (LuCI: System -> Operating mode, or "tuning").
-if [ -x /etc/init.d/bridger ] && [ "$(uci -q get ax3200.defaults.bridger)" != "1" ]; then
-	/etc/init.d/bridger disable
-	/etc/init.d/bridger stop 2>/dev/null
-	touch /etc/config/ax3200
-	uci set ax3200.defaults='defaults'
-	uci set ax3200.defaults.bridger='1'
-	uci -q commit ax3200
-fi
-
 # Packet steering mode 2 replaced mode 1 as the default with the operating modes. Configurations that still
-# have the old default move to mode 2 once, so that they show the Balanced mode; with SQM on, mode 1 stays,
+# have the old default move to mode 2 once; with SQM on, mode 1 stays,
 # as it suits SQM better. New configurations get mode 2 below.
 if [ "$(uci -q get ax3200.defaults.steering)" != "1" ]; then
 	if [ "$(uci -q get ax3200.defaults.applied)" = "1" ] && [ "$(uci -q get network.globals.packet_steering)" = "1" ] && \
@@ -113,64 +89,6 @@ if [ "$(uci -q get ax3200.defaults.doh_backup)" != "1" ]; then
 	uci -q commit ax3200
 fi
 
-doh_provider_instance_options() {
-	uci -q show "https-dns-proxy.$1" | sed -n 's/^https-dns-proxy\.[^.]*\.\([^=]*\)=.*/\1/p' | sort
-}
-
-# The package default as shipped, also in older versions: with or without listen_port, and with
-# IPv4-only bootstrap addresses before 2026.05.06-1 (in OpenWrt 25.12 up to 25.12.5)
-doh_providers_are_package_defaults() {
-	doh_provider_sections=$(uci -q show https-dns-proxy | sed -n 's/^https-dns-proxy\.\([^.=]*\)=https-dns-proxy$/\1/p')
-	[ "$(printf '%s\n' "$doh_provider_sections" | wc -l)" -eq 2 ] || return 1
-	doh_provider_first=$(printf '%s\n' "$doh_provider_sections" | sed -n '1p')
-	doh_provider_second=$(printf '%s\n' "$doh_provider_sections" | sed -n '2p')
-	doh_provider_first_options=$(doh_provider_instance_options "$doh_provider_first")
-	doh_provider_second_options=$(doh_provider_instance_options "$doh_provider_second")
-	[ "$doh_provider_first_options" = "$(printf 'bootstrap_dns\nlisten_port\nresolver_url')" ] || \
-		[ "$doh_provider_first_options" = "$(printf 'bootstrap_dns\nresolver_url')" ] || return 1
-	[ "$doh_provider_second_options" = "$(printf 'bootstrap_dns\nlisten_port\nresolver_url')" ] || \
-		[ "$doh_provider_second_options" = "$(printf 'bootstrap_dns\nresolver_url')" ] || return 1
-	[ "$(uci -q get "https-dns-proxy.$doh_provider_first.resolver_url")" = 'https://cloudflare-dns.com/dns-query' ] || return 1
-	case "$(uci -q get "https-dns-proxy.$doh_provider_first.bootstrap_dns")" in
-		'1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001'|'1.1.1.1,1.0.0.1') ;;
-		*) return 1 ;;
-	esac
-	if uci -q get "https-dns-proxy.$doh_provider_first.listen_port" >/dev/null; then
-		[ "$(uci -q get "https-dns-proxy.$doh_provider_first.listen_port")" = '5053' ] || return 1
-	fi
-	[ "$(uci -q get "https-dns-proxy.$doh_provider_second.resolver_url")" = 'https://dns.google/dns-query' ] || return 1
-	case "$(uci -q get "https-dns-proxy.$doh_provider_second.bootstrap_dns")" in
-		'8.8.8.8,8.8.4.4,2001:4860:4860::8888,2001:4860:4860::8844'|'8.8.8.8,8.8.4.4') ;;
-		*) return 1 ;;
-	esac
-	if uci -q get "https-dns-proxy.$doh_provider_second.listen_port" >/dev/null; then
-		[ "$(uci -q get "https-dns-proxy.$doh_provider_second.listen_port")" = '5054' ] || return 1
-	fi
-}
-
-# https-dns-proxy backups, once per configuration. Some ISPs have hours-long outages of
-# Cloudflare and Google while the internet still works (the 2026-11-21 4PDA report). Quad9 and
-# AdGuard keep names resolving after a short failover delay. Both are unfiltered: dnsmasq does
-# not always use the same server, so a filtering resolver would block a name only sometimes.
-# Only an untouched package configuration gets the two instances; a user's or Zapret Manager's
-# setup stays as it is. uci-defaults runs before the service starts, so no stop/start is needed:
-# the stale dnsmasq entries in TODO concern reloading an already running service.
-if [ "$(uci -q get ax3200.defaults.doh_providers)" != '1' ]; then
-	if doh_providers_are_package_defaults; then
-		doh_cfg=$(uci add https-dns-proxy https-dns-proxy)
-		uci set "https-dns-proxy.$doh_cfg.resolver_url=https://dns10.quad9.net/dns-query"
-		uci set "https-dns-proxy.$doh_cfg.bootstrap_dns=9.9.9.9,149.112.112.112,2620:fe::fe,2620:fe::9"
-		doh_cfg=$(uci add https-dns-proxy https-dns-proxy)
-		uci set "https-dns-proxy.$doh_cfg.resolver_url=https://unfiltered.adguard-dns.com/dns-query"
-		uci set "https-dns-proxy.$doh_cfg.bootstrap_dns=94.140.14.140,94.140.14.141,2a10:50c0::1:ff,2a10:50c0::2:ff"
-		uci -q commit https-dns-proxy
-	fi
-	touch /etc/config/ax3200
-	uci set ax3200.defaults='defaults'
-	uci set ax3200.defaults.doh_providers='1'
-	uci -q commit ax3200
-fi
-
 # Presets for automatic channel selection (effective only when the user picks channel "auto"):
 # keep fixed channels and any user-configured ACS options untouched. On a fresh install,
 # 77_wireless runs /sbin/wifi config before 99-custom-settings (after kmodloader), so radio0 and
@@ -207,38 +125,6 @@ if [ -f /etc/config/wireless ] && uci -q show wireless | grep -q '=wifi-device$'
 	uci -q commit ax3200
 fi
 
-# watchcat, once per configuration: restart wan when none of three anycast addresses of different
-# operators (by IP, so that DNS does not matter) has answered for 4 minutes, instead of the package
-# default, a reboot after 6 hours without a reply from 8.8.8.8 alone. A PPPoE session can stay up
-# without IP traffic until wan is restarted; a reboot does not end an ISP outage and cuts off the LAN.
-# '@wan' pings through the device of wan as watchcat finds it when it starts (pppoe-wan with PPPoE,
-# wan with DHCP, the default route while wan is down) and restarts the interface wan; the device
-# 'wan' would ping past a PPPoE session. Only while /etc/config/watchcat equals the package default,
-# so that the user's own setting stays. Left for a later flash while there is no interface wan or an
-# L2TP or PPTP interface exists: such a tunnel usually runs over a DHCP wan that does not reach the
-# internet by itself, so pings through wan would fail.
-if [ -x /etc/init.d/watchcat ] && [ "$(uci -q get ax3200.defaults.watchcat)" != "1" ] && \
-   [ "$(uci -q get network.wan)" = "interface" ] && \
-   ! uci -q show network | grep -qE "^network\.[^.]+\.proto='(l2tp|pptp)'$"; then
-	watchcat_default="$(uci -q -c /rom/etc/config show watchcat)"
-	if [ -n "$watchcat_default" ] && [ "$(uci -q show watchcat)" = "$watchcat_default" ]; then
-		while uci -q delete watchcat.@watchcat[0]; do :; done
-		uci add watchcat watchcat >/dev/null
-		uci set watchcat.@watchcat[0].mode='restart_iface'
-		uci set watchcat.@watchcat[0].interface='@wan'
-		uci set watchcat.@watchcat[0].period='4m'
-		uci set watchcat.@watchcat[0].pingperiod='1m'
-		for host in 1.1.1.1 8.8.8.8 9.9.9.9; do
-			uci add_list watchcat.@watchcat[0].pinghosts="$host"
-		done
-		uci -q commit watchcat
-	fi
-	touch /etc/config/ax3200
-	uci set ax3200.defaults='defaults'
-	uci set ax3200.defaults.watchcat='1'
-	uci -q commit ax3200
-fi
-
 [ "$(uci -q get ax3200.defaults.applied)" = "1" ] && exit 0
 
 # Footstrap as the default LuCI theme instead of the stock Bootstrap
@@ -246,6 +132,11 @@ if [ "$(uci -q get luci.main.mediaurlbase)" = "/luci-static/bootstrap" ] && them
 	uci set luci.main.mediaurlbase='/luci-static/footstrap'
 	uci -q commit luci
 fi
+
+# Set Spanish on fresh configurations only; leave an explicit language untouched.
+case "$(uci -q get luci.main.lang)" in
+	''|auto) uci set luci.main.lang='es'; uci -q commit luci ;;
+esac
 
 # Enable Hardware Flow Offloading (MediaTek PPE + WED)
 uci set firewall.@defaults[0].flow_offloading='1'
@@ -275,24 +166,11 @@ if uci -q get dropbear.@dropbear[0] >/dev/null; then
 	uci -q commit dropbear
 fi
 
-# Enable CPU frequency, conntrack, hardware sensors and thermal graphs (collectd) and track the WAN interface
-if [ -f /etc/config/luci_statistics ]; then
-	for plugin in cpufreq conntrack sensors thermal; do
-		[ "$(uci -q get luci_statistics.collectd_$plugin.enable)" = "0" ] && uci set luci_statistics.collectd_$plugin.enable='1'
-	done
-	[ "$(uci -q get luci_statistics.collectd_interface.Interfaces)" = "br-lan" ] && uci set luci_statistics.collectd_interface.Interfaces='br-lan wan'
-	uci -q commit luci_statistics
-fi
-
 # Enable packet steering, mode 2: pins threaded NAPI (mtk_eth, mt76) to CPUs, spreads RPS over both
-# CPUs and sets up RFS with 128 flows (the balanced operating mode, see luci-app-tuning)
+# CPUs and sets up RFS with 128 flows.
 uci set network.globals.packet_steering='2'
 uci set network.globals.steering_flows='128'
 uci -q commit network
-
-# Set ZRAM size and compression algorithm to lz4 (lowest latency for Cortex-A53)
-uci set system.@system[0].zram_size_mb='120'
-uci set system.@system[0].zram_comp_algo='lz4'
 
 # Configure procd service respawn defaults (infinite retry on crash loop)
 if ! uci -q get system.@service[0] >/dev/null; then
@@ -310,12 +188,6 @@ if uci -q get https-dns-proxy.config >/dev/null; then
 	uci set https-dns-proxy.config.force_dns='0'
 	uci set https-dns-proxy.config.conn_loss_time='30'
 	uci -q commit https-dns-proxy
-fi
-
-# Dynamic DNS ships with example services only: do not start it at boot while no service is
-# enabled. LuCI -> Services -> Dynamic DNS -> "Start DDNS" turns the autostart on again.
-if [ -x /etc/init.d/ddns ] && ! uci -q show ddns | grep -q "\.enabled='1'$"; then
-	/etc/init.d/ddns disable
 fi
 
 # Remember that the defaults have been applied to this configuration
