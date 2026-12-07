@@ -73,6 +73,7 @@ git log --oneline --no-merges $BASE..xq-25.12 --author=remittor --author='David 
 | `files/etc/init.d/cpufreq`, `files/etc/config/cpufreq` | Standalone CPU tuning copied from the original application. |
 | `build.sh`, `scripts/check-vanilla-manifest.py`, `.github/workflows/build-ax3200.yml` | Clean LuCI check, manifest validation, experimental exact-key cache, timing, manual artifacts-first build. |
 | `scripts/test-vanilla-wireless.py`, inherited build workflows (`packages`, `kernel`, `tools`, `toolchain`, `push-containers`) | Mocked Wi-Fi preflight tests; skip unrelated upstream CI on vanilla pushes. |
+| `hook_prepare_rootfs.sh`, `vanilla/protect-packages.py`, `vanilla/test-validation.py`, `vanilla/check-kernel-config.py` | Fix selected installed APK versions in world via the existing rootfs hook; verify with host solver, check official SDK kernel configuration. |
 | `AGENTS.md`, `VANILLA.md`, README/BUILDING documents, `UPGRADING.md`, `RESEARCH.md`, `TODO.md` | Branch policy, inherited history and outstanding verification. |
 
 

@@ -80,6 +80,8 @@ jobs:
           sh -n files/etc/uci-defaults/99-custom-settings
           python3 -m py_compile scripts/check-vanilla-manifest.py
           python3 scripts/test-vanilla-wireless.py
+          sh -n hook_prepare_rootfs.sh
+          python3 vanilla/test-validation.py
           grep -qx 'CONFIG_ALL_KMODS=y' ax3200.config
           grep -qx '# CONFIG_KERNEL_KALLSYMS is not set' ax3200.config
 
@@ -166,6 +168,7 @@ jobs:
           ./build.sh --ccache 2>&1 | tee build.log
 
       - name: Prepare and validate artifacts
+        id: prepare
         env:
           ver: ${{ steps.tag.outputs.ver }}
         run: |
@@ -176,28 +179,52 @@ jobs:
           test -s "release/$prefix-squashfs-sysupgrade.itb"
           test -s "release/$prefix-factory.bin"
           test -s "release/$prefix.manifest"
-          official_url="https://downloads.openwrt.org/releases/$ver/targets/mediatek/mt7622/openwrt-$ver-mediatek-mt7622-xiaomi_redmi-router-ax6s.manifest"
-          if curl --fail --location --silent --show-error --retry 2 --max-time 60 "$official_url" -o official.manifest; then
-            awk -F ' - ' '{print $1}' official.manifest | LC_ALL=C sort -u > official.names
-            awk -F ' - ' '{print $1}' "release/$prefix.manifest" | LC_ALL=C sort -u > vanilla.names
-            {
-              echo 'Packages present only in Vanilla:'
-              comm -13 official.names vanilla.names
-              echo
-              echo 'Packages present only in the official image:'
-              comm -23 official.names vanilla.names
-              echo
-              echo 'Version and package differences:'
-              diff -u official.manifest "release/$prefix.manifest" || [ "$?" -eq 1 ]
-            } > release/package-comparison.txt
-            cp official.manifest release/official.manifest
-          else
-            echo "Official manifest unavailable: $official_url" > release/package-comparison.txt
-            echo "::warning::Could not retrieve official manifest for comparison"
-          fi
+          python3 vanilla/protect-packages.py --manifest "release/$prefix.manifest" --report release/protected-packages.txt
+
+      - name: Compare with official target manifest and SDK kernel configuration
+        env:
+          ver: ${{ steps.tag.outputs.ver }}
+        run: |
+          base="https://downloads.openwrt.org/releases/$ver/targets/mediatek/mt7622"
+          prefix="openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s"
+          official="openwrt-$ver-mediatek-mt7622.manifest"
+          curl --fail --location --silent --show-error --retry 2 --max-time 120 "$base/sha256sums" -o official.sha256sums
+          sdk=$(awk '$2 ~ /openwrt-sdk-.*-mediatek-mt7622_.*\.Linux-x86_64\.tar\.zst$/ {sub(/^\*/, "", $2); print $2}' official.sha256sums)
+          test "$(printf '%s\n' "$sdk" | wc -l)" -eq 1
+          test -n "$sdk"
+          for file in "$official" "$sdk"; do
+            curl --fail --location --silent --show-error --retry 2 --max-time 600 "$base/$file" -o "$file"
+            awk -v file="$file" '{name=$2; sub(/^\*/, "", name); if (name == file) print $1 "  " name}' official.sha256sums > official-file.sha256
+            test "$(wc -l < official-file.sha256)" -eq 1
+            sha256sum -c official-file.sha256
+          done
+          cp "$official" release/official-target.manifest
+          awk -F ' - ' '{print $1}' "$official" | LC_ALL=C sort -u > official.names
+          awk -F ' - ' '{print $1}' "release/$prefix.manifest" | LC_ALL=C sort -u > vanilla.names
+          {
+            echo 'Reference: official mediatek/mt7622 target manifest, not an AX6S-specific image.'
+            echo 'Packages present only in Vanilla:'
+            comm -13 official.names vanilla.names
+            echo
+            echo 'Packages present only in the official target manifest:'
+            comm -23 official.names vanilla.names
+            echo
+            echo 'Version and package differences:'
+            diff -u "$official" "release/$prefix.manifest" || [ "$?" -eq 1 ]
+          } > release/package-comparison.txt
           cat release/package-comparison.txt
+          mkdir -p official-sdk
+          tar --zstd -xf "$sdk" -C official-sdk --wildcards '*/linux-mediatek_mt7622/linux-*/.config'
+          mapfile -t official_configs < <(find official-sdk -type f -path '*/linux-mediatek_mt7622/linux-*/.config')
+          mapfile -t vanilla_configs < <(find build_dir -type f -path '*/linux-mediatek_mt7622/linux-*/.config')
+          test "${#official_configs[@]}" -eq 1
+          test "${#vanilla_configs[@]}" -eq 1
+          cp "${official_configs[0]}" release/kernel-config.official
+          cp "${vanilla_configs[0]}" release/kernel-config.vanilla
+          python3 vanilla/check-kernel-config.py release/kernel-config.official release/kernel-config.vanilla release/kernel-config-comparison.txt
 
       - name: Upload firmware artifacts
+        if: always() && steps.prepare.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: ax3200-vanilla-${{ steps.tag.outputs.tag }}

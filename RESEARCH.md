@@ -957,3 +957,7 @@ upstream connection recovers.
 ## Vanilla build and migration verification (pending)
 
 The original measurements above are preserved. No new runtime or build benchmark has been performed for Vanilla. Record cold/warm timings, SDK parity, Wi-Fi clean/retained configuration checks, DoH and targeted LuCI upgrades after the first build and approved device tests.
+
+### First Vanilla cold build (2026-12-07)
+
+GitHub Actions Ubuntu 26.04, run 47857027837, commit e6ae2f8, all three caches missed. Total 2h33m10s; downloads 923 s, host tools 1174 s, cross-toolchain 1717 s, kernel/packages/images 4952 s. Manifest: 183 packages, all expected/excluded package checks passed. Cache archives saved: downloads 1345563174 bytes, tools/toolchain 1234612592 bytes, ccache 646903216 bytes. Official manifest URL returned 404; no official SDK parity check or device tests performed. Decision: retain caches for a measured repeat run, correct reference filename, add strict kernel comparison and selective APK version constraints. Do not claim warm savings until measured.
