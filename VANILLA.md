@@ -25,3 +25,5 @@ Preinit checks for the sysupgrade configuration archive and existing wireless/ax
 ## Compilación inicial (Vanilla)
 
 En GitHub Actions, abre Build AX3200 firmware, selecciona vanilla, deja release_tag vacío, publish_release desactivado y use_build_cache activado. El nombre del workflow que muestra GitHub puede provenir de la rama predeterminada. Se generarán artefactos, no una publicación estable. No uses el actualizador heredado ni la guía de actualización automática de Dreyk007 para esta rama. La primera compilación sirve de prueba, no es autorización para instalar el firmware.
+
+The inherited core-package, kernel, host-tools, toolchain and container workflows ignore pushes to vanilla. The AX3200 workflow runs a mocked Wi-Fi initialization test before building, including retained settings and entropy failure; it is not a substitute for on-device verification.

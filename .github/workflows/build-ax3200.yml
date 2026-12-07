@@ -79,6 +79,7 @@ jobs:
           sh -n package/base-files/files/etc/uci-defaults/77_wireless
           sh -n files/etc/uci-defaults/99-custom-settings
           python3 -m py_compile scripts/check-vanilla-manifest.py
+          python3 scripts/test-vanilla-wireless.py
           grep -qx 'CONFIG_ALL_KMODS=y' ax3200.config
           grep -qx '# CONFIG_KERNEL_KALLSYMS is not set' ax3200.config
 
