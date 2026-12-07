@@ -608,17 +608,17 @@ to the table there.
 
 ## Vanilla branch checklist
 
-Pruebas del 7 de diciembre de 2026, Redmi AX6S, imagen del commit `8e6a188` ([resultados](RESEARCH.md#validación-de-vanilla-en-redmi-ax6s-2026-12-07)).
+Tests on December 7, 2026, Redmi AX6S, firmware commit `8e6a188` ([results](RESEARCH.md#vanilla-validation-on-redmi-ax6s-2026-12-07)).
 
-- [x] Compilaciones primera y segunda medidas; comparación del manifiesto y del SDK oficial, 18 diferencias permitidas tras corregir el verificador de Rust.
-- [x] Arranque en hardware real; configuración Wi-Fi personalizada observada, Footstrap y español configurados.
-- [x] Ocho índices oficiales recuperados tras reintento; simulación de 20 actualizaciones de LuCI sin tocar paquetes protegidos y lista de pendientes posterior sin LuCI.
-- [x] Actualizaciones selectivas de herramientas y ucode; 75 restricciones presentes antes y después de actualizar y reiniciar.
-- [x] Instalación y carga de `kmod-dummy` oficial; no implica compatibilidad universal.
-- [x] Reinicio posterior: SSH, firewall, DNS local, flowtable con offload, WED, schedutil y BBR comprobados.
-- [ ] Regenerar índices APK tras reiniciar antes de comprobar nuevas versiones; revisar seguridad de paquetes fijados periódicamente.
-- [ ] Verificar instalación limpia, generación de clave Wi-Fi y migración de AP intencionadamente abiertos/deshabilitados en hardware.
-- [ ] Confirmar navegación de clientes Wi-Fi, todas las vistas LuCI y ambos temas tras reiniciar; comprobar transporte DoH y recuperación de DNS bajo fallos.
-- [ ] Medir aceleración HFO/WED con tráfico real y estabilidad prolongada; ampliar pruebas de módulos oficiales si se necesitan.
-- [ ] Validar caché v2 en la próxima compilación planificada, sin reconstruir solo por documentar las pruebas.
-- [ ] Publicación experimental únicamente con aprobación del propietario; la imagen probada es apta para uso personal, no una release estable. El nombre interno de la segunda imagen sigue siendo r1.
+- [x] First and second build timings recorded; official manifest and SDK compared, 18 allowed differences after correcting the Rust comparator.
+- [x] Boot on real hardware; customized Wi-Fi configuration observed, Footstrap and Spanish configured.
+- [x] All eight official indexes retrieved after retry; 20 LuCI upgrades simulated without touching protected packages, and LuCI subsequently absent from the pending list.
+- [x] Targeted CLI and ucode upgrades; all 75 constraints present before and after upgrading and rebooting.
+- [x] Official `kmod-dummy` installed and loaded; this does not imply universal compatibility.
+- [x] Subsequent reboot: SSH, firewall, local DNS, flowtable with offload, WED, schedutil and BBR checked.
+- [ ] Regenerate APK indexes after reboot before checking for upgrades; review security fixes for pinned packages regularly.
+- [ ] Test clean installation, Wi-Fi key generation and migration of intentionally open/disabled APs on hardware.
+- [ ] Confirm Wi-Fi client browsing, all LuCI views and both themes after reboot; check DoH transport and DNS recovery during failures.
+- [ ] Measure HFO/WED acceleration under real traffic and long-term stability; extend official module testing if needed.
+- [ ] Validate the v2 cache on the next planned build; do not rebuild merely to document the tests.
+- [ ] Experimental publication only with owner approval; the tested image is suitable for personal use, not a stable release. The second image's internal label remains r1.

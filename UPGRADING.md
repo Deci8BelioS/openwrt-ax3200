@@ -474,17 +474,17 @@ logread | grep -iE "error|fail" | tail -20
 While traffic flows through the router, `grep -c BND /sys/kernel/debug/ppe0/bind` (PPE entries) and `[HW_OFFLOAD]` entries in `/proc/net/nf_conntrack` confirm that hardware flow offloading is active. While a wired PC sends to a 5 GHz client, `tc -s filter show dev eth0 ingress` lists its `bridger` rule with `in_hw` and a growing `Sent hardware` counter.
 
 
-### Appendix C: comprobaciones específicas de Vanilla
+### Appendix C: Vanilla-specific checks
 
-La guía anterior describe el firmware heredado. En Vanilla no se espera zram-swap, bridger ni `luci-app-tuning`. Para la segunda imagen (commit `8e6a188`, OpenWrt 25.12.6), las pruebas del propietario del 7 de diciembre de 2026 constan en [RESEARCH.md](RESEARCH.md#validación-de-vanilla-en-redmi-ax6s-2026-12-07). Repetir tras futuros cambios de firmware o feeds, sin actualizar todo de forma indiscriminada:
+The guide above describes the inherited firmware. Vanilla does not include zram-swap, bridger or `luci-app-tuning`. For the second image (commit `8e6a188`, OpenWrt 25.12.6), the owner's December 7, 2026 tests are recorded in [RESEARCH.md](RESEARCH.md#vanilla-validation-on-redmi-ax6s-2026-12-07). Repeat these checks after future firmware or feed changes without indiscriminate upgrades:
 
 ```sh
 cat /etc/ax3200_release
-apk update                         # deben cargarse los ocho índices; no forzar errores
+apk update                         # all eight indexes must load; do not force past errors
 apk list --upgradeable
 grep -F -x -v -f /etc/apk/world /usr/share/ax3200/protected-packages
 apk upgrade --simulate $(apk info | grep '^luci')
-apk upgrade --simulate             # solo diagnóstico: no aplicar sin revisar
+apk upgrade --simulate             # diagnostic only: do not apply without review
 fw4 check
 nft list flowtable inet fw4 ft
 dmesg | grep -i wed
@@ -494,4 +494,4 @@ sysctl net.ipv4.tcp_congestion_control
 nslookup openwrt.org 127.0.0.1
 ```
 
-El grep de restricciones ausentes debe quedar vacío; verificar también que la lista de protección no esté vacía. Revisar las transacciones completas antes de actualizar, y conservar las versiones de los paquetes protegidos. Los índices en RAM se pierden al reiniciar. La carga de kmod-dummy se comprobó en hardware, no la totalidad de la ABI; no confundir configuración de offload con medición de aceleración efectiva. La instalación limpia y los casos de migración de AP abiertos/deshabilitados siguen pendientes. No flashear ni reiniciar dispositivos sin autorización del propietario.
+The missing-constraints grep should return no lines; also verify that the protection list itself is nonempty. Review complete transactions before upgrading and retain the protected package versions. RAM-backed indexes disappear on reboot. Loading kmod-dummy was verified on hardware, not the entire ABI; do not confuse offload configuration with measured acceleration. Clean installation and open/disabled AP migration cases remain pending. Do not flash or reboot devices without owner authorization.

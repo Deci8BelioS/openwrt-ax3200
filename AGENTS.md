@@ -8,7 +8,7 @@
 - Apply new defaults only on positively identified fresh configurations. Preserve retained/restored UCI settings, including open or disabled Wi-Fi networks. Never log or embed generated Wi-Fi keys in firmware.
 - Use official signed APK repositories; simulate targeted LuCI upgrades on a test router first. No blanket upgrades or unapproved flashing/reboots.
 - Build caches are experimental until cold and warm runs are measured. Keep first builds as artifacts, publish experimental releases only with owner approval.
-- Document Vanilla changes in VANILLA.md and UPGRADING.md; user-facing additions in Spanish and code comments in English. Preserve inherited documentation as historical reference. Do not invent benchmarks.
+- Document Vanilla changes in VANILLA.md and UPGRADING.md. Write repository documentation, commit messages and code comments in English; provide Spanish translations for new firmware UI strings. Preserve inherited documentation as historical reference. Do not invent benchmarks.
 - Signed commits are preferred and the owner's key must not be impersonated. The GitHub connector cannot use that key: disclose unsigned commits, and never rewrite published history without explicit approval.
 
 ## Inherited Dreyk007 guidance
