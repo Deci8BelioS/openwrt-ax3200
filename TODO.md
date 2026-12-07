@@ -574,9 +574,9 @@ to the table there.
     (`nf_ct_offload_timeout()`) and is not affected. Before releasing 25.12.7, check that
     `nf_flow_table_extend_ct_timeout()` compares against one `READ_ONCE(ct->timeout)` snapshot,
     and keep a Wi-Fi download through WED running for more than 10 minutes.
-  - The cherry-picked ca-certificates, musl, dnsmasq, uhttpd, libubox and wifi-scripts commits
-    come with it unchanged. It also brings a MT7622 Ethernet probe race fix ("mtk_eth_soc:
-    allocate dummy netdev sooner").
+  - The cherry-picked ca-certificates, musl, dnsmasq, uhttpd, libubox, wifi-scripts and ppp
+    (PPTP options) commits come with it unchanged; keep our ppp 2.5.5 `Makefile`. It also brings
+    a MT7622 Ethernet probe race fix ("mtk_eth_soc: allocate dummy netdev sooner").
   - `985` and `986` were written against 6.12.112. 6.12.113 brings the timeout rework
     (`03428ca5cee9`) without these two, and it changes `flow_offload_fixup_ct()` that they
     touch. Rebuild them in mainline's order (`d9d7b489416d`, then `03428ca5cee9`, then
