@@ -25,6 +25,7 @@ cd "$SCRIPT_DIR"
 
 INSTALL_DEPS=0
 CCACHE=0
+QEMU=0
 JOBS="$(nproc)"
 
 # Parse optional arguments
@@ -36,6 +37,9 @@ for arg in "$@"; do
         --ccache)
             CCACHE=1
             ;;
+        --qemu)
+            QEMU=1
+            ;;
         -j*)
             JOBS="${arg#-j}"
             ;;
@@ -45,6 +49,7 @@ for arg in "$@"; do
             echo "Options:"
             echo "  -i, --install-deps    Install required build dependencies via apt"
             echo "      --ccache          Keep a compiler cache in .ccache, so that later builds only recompile what changed"
+            echo "      --qemu            Build the seed for the armsr/armv8 QEMU bench instead of the router"
             echo "  -j<N>                 Number of parallel compilation jobs (default: $(nproc))"
             echo "  -h, --help            Show this help message"
             exit 0
@@ -55,10 +60,36 @@ for arg in "$@"; do
     esac
 done
 
+if [ "$QEMU" = 1 ]; then
+    TARGET_DIR="bin/targets/armsr/armv8"
+    TARGET_NAME="QEMU bench (armsr/armv8, aarch64_generic)"
+    KDIR="build_dir/target-aarch64_generic_musl/linux-armsr_armv8"
+    ROOT="build_dir/target-aarch64_generic_musl/root-armsr"
+else
+    TARGET_DIR="bin/targets/mediatek/mt7622"
+    TARGET_NAME="Xiaomi AX3200 / Redmi AX6S (mediatek/mt7622)"
+    KDIR="build_dir/target-aarch64_cortex-a53_musl/linux-mediatek_mt7622"
+    ROOT="build_dir/target-aarch64_cortex-a53_musl/root-mediatek"
+fi
+
+CONFIG_SEED="ax3200.config"
+if [ ! -f "$CONFIG_SEED" ]; then
+    error "Configuration seed '$CONFIG_SEED' not found in $(pwd)!"
+    exit 1
+fi
+PROGRAM_OPTIMIZATION="$(sed -n 's/^CONFIG_TARGET_OPTIMIZATION=\"\(.*\)\"$/\1/p' "$CONFIG_SEED")"
+if [ -z "$PROGRAM_OPTIMIZATION" ]; then
+    error "No CONFIG_TARGET_OPTIMIZATION in $CONFIG_SEED."
+    exit 1
+fi
+
 echo -e "${BOLD}================================================================${NC}"
 echo -e "${BOLD} OpenWrt Firmware Build System — Xiaomi AX3200 / Redmi AX6S   ${NC}"
-echo -e "${BOLD} Target: MediaTek MT7622 (ARM64 Cortex-A53)                   ${NC}"
+echo -e "${BOLD} Target: ${TARGET_NAME}                                      ${NC}"
+echo -e "${BOLD} Programs: ${PROGRAM_OPTIMIZATION}                            ${NC}"
 echo -e "${BOLD}================================================================${NC}"
+info "Kernel build directory: $KDIR"
+info "Root filesystem directory: $ROOT"
 
 # 1. Install dependencies if requested or if essential build tools are missing
 DEPS_PACKAGES=(
@@ -149,20 +180,44 @@ done
 success "Feeds updated and installed."
 
 # 3. Apply target configuration
-CONFIG_SEED="ax3200.config"
 if [ ! -f "$CONFIG_SEED" ]; then
     error "Configuration seed '$CONFIG_SEED' not found in $(pwd)!"
     exit 1
 fi
 
 info "Applying configuration from $CONFIG_SEED..."
-cp "$CONFIG_SEED" .config
+if [ "$QEMU" = 1 ]; then
+    # Keep the router's package selection and optimization, while replacing its target/profile.
+    # ALL_KMODS is for official router kmod packages and is unnecessary for the QEMU twin.
+    {
+        echo "CONFIG_TARGET_armsr=y"
+        echo "CONFIG_TARGET_armsr_armv8=y"
+        echo "CONFIG_TARGET_armsr_armv8_DEVICE_generic=y"
+        grep -Ev '^(# )?CONFIG_TARGET_mediatek(_mt7622(_DEVICE_[^=]+)?)?=|^(# )?CONFIG_ALL_KMODS=' "$CONFIG_SEED"
+        echo "# CONFIG_ALL_KMODS is not set"
+        echo "CONFIG_PACKAGE_kmod-mac80211-hwsim=y"
+        # Retain the router's physical-radio drivers and firmware so their modules can be loaded
+        # without hardware. The generic profile supplies virtio and its other device packages.
+        echo "CONFIG_PACKAGE_kmod-mt7622-firmware=y"
+        echo "CONFIG_PACKAGE_kmod-mt7915-firmware=y"
+        # The image has no PPTP: users add ppp-mod-pptp later. Build it as a package (not in the
+        # image), so that the bench installs it in the VM as a user would.
+        echo "CONFIG_PACKAGE_ppp-mod-pptp=m"
+    } > .config
+else
+    cp "$CONFIG_SEED" .config
+fi
 # The compiler cache is a build option and does not change the firmware; the seed leaves it off
 if [ "$CCACHE" = 1 ]; then
     echo "CONFIG_CCACHE=y" >> .config
     info "Compiler cache enabled (.ccache)"
 fi
 make defconfig
+APPLIED_OPTIMIZATION="$(sed -n 's/^CONFIG_TARGET_OPTIMIZATION=\"\(.*\)\"$/\1/p' .config)"
+if [ "$APPLIED_OPTIMIZATION" != "$PROGRAM_OPTIMIZATION" ]; then
+    error "The seed's program optimization did not apply: expected '$PROGRAM_OPTIMIZATION', got '$APPLIED_OPTIMIZATION'."
+    exit 1
+fi
 success "Configuration applied successfully."
 
 # 4. Synchronize kernel vermagic with official OpenWrt repository.
@@ -170,6 +225,9 @@ success "Configuration applied successfully."
 # official kmod-* packages can no longer be installed, so a missing list is fatal.
 # vermagic_update.sh tries the official mirrors too, and exits with 2 when no
 # server answered but the committed list already holds the current kernel.
+if [ "$QEMU" = 1 ]; then
+    info "Skipping mediatek/mt7622 vermagic synchronization for armsr/armv8; its kernel is not compatible with the router's official kmod repository."
+else
 info "Synchronizing kernel vermagic with official OpenWrt repository (mediatek mt7622)..."
 vermagic_rc=0
 ./vermagic_update.sh mediatek mt7622 || vermagic_rc=$?
@@ -186,6 +244,7 @@ case "$vermagic_rc" in
         exit 1
         ;;
 esac
+fi
 
 # 5. Pre-download source packages
 info "Pre-downloading package sources using $JOBS parallel jobs..."
@@ -221,11 +280,13 @@ if SDE=$(git log -1 --no-show-signature --format=%ct 2>/dev/null) && [ -n "$SDE"
     info "SOURCE_DATE_EPOCH=$SDE ($(date -u -d "@$SDE" '+%F %T') UTC, $SDE_FROM)"
 fi
 info "Starting multi-threaded firmware compilation (-j$JOBS)..."
+BUILD_START="$(date +%s)"
 if ! make -j"$JOBS" "${SDE_ARGS[@]}"; then
     warn "Multi-threaded build failed. Retrying in single-thread debug mode (V=s)..."
     make -j1 V=s "${SDE_ARGS[@]}"
 fi
 success "Firmware compilation finished successfully."
+info "Firmware compilation elapsed: $(( ($(date +%s) - BUILD_START) / 60 )) min."
 
 # Hits and misses of this build; the counters are reset afterwards, so that the next build
 # (also on GitHub Actions, which keeps .ccache between runs) shows its own
@@ -236,25 +297,26 @@ if [ "$CCACHE" = 1 ] && [ -x staging_dir/host/bin/ccache ]; then
 fi
 
 # 7. Check the factory.bin layout and write sha256sums
-TARGET_DIR="bin/targets/mediatek/mt7622"
 if [ ! -d "$TARGET_DIR" ]; then
     error "Target build directory '$TARGET_DIR' not found!"
     exit 1
 fi
 
-FACTORY_BIN="$(find "$TARGET_DIR" -name "openwrt-*-factory.bin" | head -n 1)"
-
-if [ -n "$FACTORY_BIN" ] && [ -f "$FACTORY_BIN" ]; then
-    # factory.bin = ubi-loader FIT padded to 512 KiB (size of the "ubi-loader"
-    # partition) + UBI image, see Device/xiaomi_redmi-router-ax6s in mt7622.mk.
-    # The README's upgrade from 23.05 (dd count=4 / skip=4 into the old 4 MiB
-    # "kernel" partition and "ubi") relies on this layout.
-    if [ "$(dd if="$FACTORY_BIN" bs=1 skip=524288 count=4 status=none)" != "UBI#" ]; then
-        error "No UBI image at offset 512KB in $FACTORY_BIN (factory.bin layout changed?)"
-        exit 1
+FACTORY_BIN=""
+if [ "$QEMU" = 0 ]; then
+    FACTORY_BIN="$(find "$TARGET_DIR" -name "openwrt-*-factory.bin" | head -n 1)"
+    if [ -n "$FACTORY_BIN" ] && [ -f "$FACTORY_BIN" ]; then
+        # factory.bin = ubi-loader FIT padded to 512 KiB (size of the "ubi-loader"
+        # partition) + UBI image, see Device/xiaomi_redmi-router-ax6s in mt7622.mk.
+        # The README's upgrade from 23.05 (dd count=4 / skip=4 into the old 4 MiB
+        # "kernel" partition and "ubi") relies on this layout.
+        if [ "$(dd if="$FACTORY_BIN" bs=1 skip=524288 count=4 status=none)" != "UBI#" ]; then
+            error "No UBI image at offset 512KB in $FACTORY_BIN (factory.bin layout changed?)"
+            exit 1
+        fi
+    else
+        warn "factory.bin not found; skipping the factory.bin layout check."
     fi
-else
-    warn "factory.bin not found; skipping the factory.bin layout check."
 fi
 
 # Generate and verify sha256sums
@@ -263,11 +325,21 @@ info "Generating and validating sha256sums in $TARGET_DIR..."
     cd "$TARGET_DIR"
     # Select all standard build artifacts
     FILES_TO_HASH=()
-    for f in config.buildinfo feeds.buildinfo mt7622-ram-*.bin openwrt-*-factory.bin openwrt-*-recovery.itb openwrt-*-sysupgrade.itb openwrt-*-ubi-loader.itb openwrt-*.manifest profiles.json version.buildinfo; do
-        if [ -f "$f" ]; then
-            FILES_TO_HASH+=("$f")
-        fi
-    done
+    if [ "$QEMU" = 1 ]; then
+        # armsr: every image file and the manifest.
+        for f in openwrt-*; do
+            if [ -f "$f" ]; then
+                FILES_TO_HASH+=("$f")
+            fi
+        done
+    else
+        # The router's list: it is published with each release, and the updater reads it.
+        for f in config.buildinfo feeds.buildinfo mt7622-ram-*.bin openwrt-*-factory.bin openwrt-*-recovery.itb openwrt-*-sysupgrade.itb openwrt-*-ubi-loader.itb openwrt-*.manifest profiles.json version.buildinfo; do
+            if [ -f "$f" ]; then
+                FILES_TO_HASH+=("$f")
+            fi
+        done
+    fi
     sha256sum -b "${FILES_TO_HASH[@]}" > sha256sums
     sha256sum -c sha256sums
 )
@@ -277,6 +349,7 @@ success "sha256sums generated and verified."
 echo ""
 echo -e "${BOLD}================================================================${NC}"
 echo -e "${GREEN}${BOLD} Build Completed Successfully!                                 ${NC}"
+echo -e "${BOLD} Target: ${TARGET_NAME}                                      ${NC}"
 echo -e "${BOLD} Artifacts location: ${TARGET_DIR}                             ${NC}"
 echo -e "${BOLD}================================================================${NC}"
 ls -lh "$TARGET_DIR"/openwrt-* "$TARGET_DIR"/sha256sums
