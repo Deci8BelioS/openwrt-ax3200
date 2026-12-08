@@ -1,0 +1,230 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Blue LED when online"
+msgstr "Blue LED when online"
+
+msgid "Check IPv6"
+msgstr "Check IPv6"
+
+msgid "Check interval (seconds)"
+msgstr "Check interval (seconds)"
+
+msgid "Configure the Internet LED monitor"
+msgstr "Configure the Internet LED monitor"
+
+msgid "Connecting"
+msgstr "Connecting"
+
+msgid "Consecutive failures before going purple"
+msgstr "Consecutive failures before going purple"
+
+msgid "Disable the legacy controller before enabling. When disabled, OpenWrt LED settings take over."
+msgstr "Disable the legacy controller before enabling. When disabled, OpenWrt LED settings take over."
+
+msgid "Disabled"
+msgstr "Disabled"
+
+msgid "Enable monitor"
+msgstr "Enable monitor"
+
+msgid "Fallback IPv4 probe"
+msgstr "Fallback IPv4 probe"
+
+msgid "Fallback IPv6 probe"
+msgstr "Fallback IPv6 probe"
+
+msgid "IPv4 WAN interface"
+msgstr "IPv4 WAN interface"
+
+msgid "IPv6 WAN interface"
+msgstr "IPv6 WAN interface"
+
+msgid "Internet LED"
+msgstr "Internet LED"
+
+msgid "Internet reachable"
+msgstr "Internet reachable"
+
+msgid "LEDs disabled globally"
+msgstr "LEDs disabled globally"
+
+msgid "Legacy monitor detected; disable it first"
+msgstr "Legacy monitor detected; disable it first"
+
+msgid "Monitor settings"
+msgstr "Monitor settings"
+
+msgid "Not running"
+msgstr "Not running"
+
+msgid "Ping timeout (seconds)"
+msgstr "Ping timeout (seconds)"
+
+msgid "Primary IPv4 probe"
+msgstr "Primary IPv4 probe"
+
+msgid "Primary IPv6 probe"
+msgstr "Primary IPv6 probe"
+
+msgid "Starting"
+msgstr "Starting"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Status unavailable"
+msgstr "Status unavailable"
+
+msgid "WAN down"
+msgstr "WAN down"
+
+msgid "WAN up, no Internet response"
+msgstr "WAN up, no Internet response"
+
+msgid "Waiting for address or connection failed"
+msgstr "Waiting for address or connection failed"
+
+msgid "Automatic mode"
+msgstr "Automatic mode"
+
+msgid "Solid blue"
+msgstr "Solid blue"
+
+msgid "Solid amber"
+msgstr "Solid amber"
+
+msgid "Solid purple"
+msgstr "Solid purple"
+
+msgid "Blinking amber"
+msgstr "Blinking amber"
+
+msgid "Blinking purple"
+msgstr "Blinking purple"
+
+msgid "Off"
+msgstr "Off"
+
+msgid "Restore automatic mode"
+msgstr "Restore automatic mode"
+
+msgid "Automatic mode requested"
+msgstr "Automatic mode requested"
+
+msgid "Test requested; wait for the monitor to apply it."
+msgstr "Test requested; wait for the monitor to apply it."
+
+msgid "Unable to start LED test"
+msgstr "Unable to start LED test"
+
+msgid "LED test active"
+msgstr "LED test active"
+
+msgid "LED test requires an active monitor and enabled LEDs."
+msgstr "LED test requires an active monitor and enabled LEDs."
+
+msgid "LED tester"
+msgstr "LED tester"
+
+msgid "Test each color for 10 seconds. Automatic mode resumes even if you close this page. Network connectivity and saved settings are not changed."
+msgstr "Test each color for 10 seconds. Automatic mode resumes even if you close this page. Network connectivity and saved settings are not changed."
+
+msgid "Internet LED - Status"
+msgstr "Internet LED - Status"
+
+msgid "Service options"
+msgstr "Service options"
+
+msgid "Testing"
+msgstr "Testing"
+
+msgid "Service status"
+msgstr "Service status"
+
+msgid "Internet connection"
+msgstr "Internet connection"
+
+msgid "Start on boot"
+msgstr "Start on boot"
+
+msgid "Service control"
+msgstr "Service control"
+
+msgid "Enable and Disable control startup at boot. Enable monitor in Service options to allow the service to run."
+msgstr "Enable and Disable control startup at boot. Enable monitor in Service options to allow the service to run."
+
+msgid "Service action completed"
+msgstr "Service action completed"
+
+msgid "Service action failed"
+msgstr "Service action failed"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "Running"
+msgstr "Running"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Restart"
+msgstr "Restart"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "Enable"
+msgstr "Enable"
+
+msgid "Disable"
+msgstr "Disable"
+
+msgid "Enabled"
+msgstr "Enabled"
+
+msgid "LED status unavailable"
+msgstr "LED status unavailable"
+
+msgid "Information"
+msgstr "Information"
+
+msgid "LED states"
+msgstr "LED states"
+
+msgid "Internet LED states on Xiaomi AX3200 / Redmi AX6S."
+msgstr "Internet LED states on Xiaomi AX3200 / Redmi AX6S."
+
+msgid "At least one configured IPv4 or IPv6 ICMP probe responded. The blue LED can be disabled in Service options."
+msgstr "At least one configured IPv4 or IPv6 ICMP probe responded. The blue LED can be disabled in Service options."
+
+msgid "The WAN has a usable address, but the configured probes failed according to the failure threshold."
+msgstr "The WAN has a usable address, but the configured probes failed according to the failure threshold."
+
+msgid "The WAN is starting a connection."
+msgstr "The WAN is starting a connection."
+
+msgid "Waiting for a usable WAN address or a connection attempt failed."
+msgstr "Waiting for a usable WAN address or a connection attempt failed."
+
+msgid "Available only in the LED tester; not an automatic connection state."
+msgstr "Available only in the LED tester; not an automatic connection state."
+
+msgid "WAN disconnected, blue disabled while online, or LEDs globally disabled. Also available in the tester."
+msgstr "WAN disconnected, blue disabled while online, or LEDs globally disabled. Also available in the tester."
+
+msgid "ICMP probes do not verify DNS resolution or web access. When the monitor is disabled or stopped, native OpenWrt LED settings take over."
+msgstr "ICMP probes do not verify DNS resolution or web access. When the monitor is disabled or stopped, native OpenWrt LED settings take over."
+
+msgid "Invalid request"
+msgstr "Invalid request"
+
+msgid "Unsupported device"
+msgstr "Unsupported device"
+
+msgid "Operation could not be completed"
+msgstr "Operation could not be completed"
