@@ -10,7 +10,10 @@ ifneq ($(DUMP),1)
 endif
 
 KERNEL_FILE_DEPENDS=$(GENERIC_BACKPORT_DIR) $(GENERIC_PATCH_DIR) $(GENERIC_HACK_DIR) $(PATCH_DIR) $(GENERIC_FILES_DIR) $(FILES_DIR)
-STAMP_PREPARED=$(LINUX_DIR)/.prepared$(if $(QUILT)$(DUMP),,_$(shell $(call $(if $(CONFIG_AUTOREMOVE),find_md5_reproducible,find_md5),$(KERNEL_FILE_DEPENDS),)))
+# Exact-cache builds may restore their prepared tree in a fresh checkout, where
+# the patch mtimes differ despite identical contents.
+KERNEL_CACHE_REUSE:=$(if $(QUILT),,$(filter 1,$(AX3200_KERNEL_CACHE)))
+STAMP_PREPARED=$(LINUX_DIR)/.prepared$(if $(QUILT)$(DUMP),,_$(shell $(call $(if $(CONFIG_AUTOREMOVE)$(KERNEL_CACHE_REUSE),find_md5_reproducible,find_md5),$(KERNEL_FILE_DEPENDS),)))
 STAMP_CONFIGURED:=$(LINUX_DIR)/.configured
 include $(INCLUDE_DIR)/download.mk
 include $(INCLUDE_DIR)/quilt.mk
@@ -73,7 +76,7 @@ ifdef CONFIG_COLLECT_KERNEL_DEBUG
 endif
 
 ifeq ($(DUMP)$(filter prereq clean refresh update,$(MAKECMDGOALS)),)
-  ifneq ($(if $(QUILT),,$(CONFIG_AUTOREBUILD)),)
+  ifneq ($(if $(QUILT)$(KERNEL_CACHE_REUSE),,$(CONFIG_AUTOREBUILD)),)
     define Kernel/Autoclean
       $(PKG_BUILD_DIR)/.dep_files: $(STAMP_PREPARED)
       $(call rdep,$(KERNEL_FILE_DEPENDS),$(STAMP_PREPARED),$(PKG_BUILD_DIR)/.dep_files,-x "*/.dep_*")
@@ -89,7 +92,8 @@ define BuildKernel
   .NOTPARALLEL:
 
   $(Kernel/Autoclean)
-  $(STAMP_PREPARED): $(if $(LINUX_SITE),$(DL_DIR)/$(LINUX_SOURCE))
+  # The exact cache key includes the version and checksum of the source archive.
+  $(STAMP_PREPARED): $(if $(LINUX_SITE),$(if $(KERNEL_CACHE_REUSE),|) $(DL_DIR)/$(LINUX_SOURCE))
 	-rm -rf $(KERNEL_BUILD_DIR)
 	-mkdir -p $(KERNEL_BUILD_DIR)
 	$(Kernel/Prepare)

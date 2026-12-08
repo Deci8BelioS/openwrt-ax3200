@@ -10,6 +10,7 @@ luci-i18n-base-es luci-i18n-firewall-es luci-i18n-package-manager-es
 luci-i18n-footstrap-es luci-i18n-https-dns-proxy-es
 https-dns-proxy luci-app-https-dns-proxy nano htop iperf3 curl bind-dig
 ethtool mtr-nojson ip-full kmod-tcp-bbr wpad-mbedtls
+xqled luci-app-xqled luci-i18n-xqled-es
 """.split())
 forbidden = set("""
 bridger tcpdump-mini tcpdump zram-swap collectd ddns-scripts etherwake

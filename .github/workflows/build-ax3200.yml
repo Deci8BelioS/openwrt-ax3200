@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       use_build_cache:
-        description: 'Reuse exact-match host tools and cross-toolchain cache'
+        description: 'Reuse exact-match host tools, cross-toolchain and kernel caches'
         type: boolean
         default: true
       runner:
@@ -81,6 +81,9 @@ jobs:
           PYTHONPYCACHEPREFIX="$RUNNER_TEMP/vanilla-pycache" python3 -m py_compile scripts/check-vanilla-manifest.py
           python3 scripts/test-vanilla-wireless.py
           sh -n hook_prepare_rootfs.sh
+          for script in package/ax3200/xqled/files/{98-xqled-drop-stock-wan-led,90-xqled-monitor,xqled.init,xqled-monitor,xqled.rpc}; do
+            sh -n "$script"
+          done
           python3 vanilla/test-validation.py
           grep -qx 'CONFIG_ALL_KMODS=y' ax3200.config
           grep -qx '# CONFIG_KERNEL_KALLSYMS is not set' ax3200.config
@@ -167,6 +170,30 @@ jobs:
           key: vanilla-build-v2-${{ steps.host.outputs.hash }}-${{ steps.sources.outputs.hash }}
           restore-keys: ${{ steps.sources.outputs.legacy }}
 
+      - name: Fingerprint kernel build inputs
+        if: inputs.use_build_cache
+        id: kernel-sources
+        run: |
+          paths=(ax3200.config config include target scripts tools toolchain package
+                 feeds.conf.default feeds-patches rules.mk Makefile Config.in build.sh
+                 vermagic_update.sh 'vermagic-mediatek-mt7622-*.list'
+                 .github/workflows/build-ax3200.yml
+                 ':(exclude)package/ax3200/xqled/files'
+                 ':(exclude)package/ax3200/luci-app-xqled/htdocs'
+                 ':(exclude)package/ax3200/luci-app-xqled/po'
+                 ':(exclude)package/ax3200/luci-app-xqled/root')
+          hash=$(git ls-files --stage -z -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "Kernel-source fingerprint: $hash"
+
+      - name: Restore prepared kernel and compiled objects
+        if: inputs.use_build_cache
+        id: kernel-cache
+        uses: actions/cache@v6
+        with:
+          path: build_dir/target-*/linux-mediatek_mt7622/linux-*
+          key: vanilla-kernel-v1-${{ steps.host.outputs.hash }}-${{ steps.kernel-sources.outputs.hash }}
+
       # The compiler cache of the previous run: later builds only recompile what changed. The host
       # compiler differs between runner images, so each image has its own cache.
       - name: Restore compiler cache
@@ -180,16 +207,20 @@ jobs:
         env:
           AX3200_RELEASE: ${{ steps.tag.outputs.tag }}
           AX3200_REPO: ${{ github.repository }}
+          AX3200_KERNEL_CACHE: ${{ inputs.use_build_cache && '1' || '0' }}
           # OpenWrt keeps the cache uncompressed; the Actions cache compresses it
           CCACHE_MAXSIZE: 3G
         run: |
           {
+            echo "Exact kernel cache hit: ${{ steps.kernel-cache.outputs.cache-hit || 'false' }}"
+            echo
             echo '### Build timings'
             echo '| Phase | Duration |'
             echo '|---|---:|'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Exact v2 build cache hit: ${{ steps.build-cache.outputs.cache-hit || 'false' }}"
           echo "Matched build cache key: ${{ steps.build-cache.outputs.cache-matched-key }}"
+          echo "Exact kernel cache hit: ${{ steps.kernel-cache.outputs.cache-hit || 'false' }}"
           ./build.sh --ccache 2>&1 | tee build.log
 
       - name: Prepare and validate artifacts

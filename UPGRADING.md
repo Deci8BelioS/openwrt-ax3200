@@ -74,6 +74,8 @@ git log --oneline --no-merges $BASE..xq-25.12 --author=remittor --author='David 
 | `build.sh`, `scripts/check-vanilla-manifest.py`, `.github/workflows/build-ax3200.yml` | Clean LuCI check, manifest validation, experimental exact-key cache, timing, manual artifacts-first build. |
 | `scripts/test-vanilla-wireless.py`, inherited build workflows (`packages`, `kernel`, `tools`, `toolchain`, `push-containers`) | Mocked Wi-Fi preflight tests; skip unrelated upstream CI on vanilla pushes. |
 | `hook_prepare_rootfs.sh`, `vanilla/protect-packages.py`, `vanilla/test-validation.py`, `vanilla/check-kernel-config.py` | Fix selected installed APK versions in world via the existing rootfs hook; verify with host solver, check official SDK kernel configuration. |
+| `package/ax3200/xqled`, `package/ax3200/luci-app-xqled`, MT7622 `01_leds` | Install the Internet LED monitor, LuCI page and Spanish translation. Remove the AX3200/AX6S stock WAN activity preset and migrate only an unchanged `system.led_wan` rule. Preserve existing monitor settings and custom LED rules. |
+| `.github/workflows/build-ax3200.yml`, `include/kernel-build.mk` | Cache the prepared kernel and compiled objects in Actions with an exact configuration, sources and host key. Keep Kbuild and official SDK validation active. |
 | `AGENTS.md`, `VANILLA.md`, README/BUILDING documents, `UPGRADING.md`, `RESEARCH.md`, `TODO.md` | Branch policy, inherited history and outstanding verification. |
 
 
