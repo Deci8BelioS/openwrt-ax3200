@@ -24,6 +24,9 @@ cd openwrt-ax3200
 ./build.sh --ccache   # кэш компилятора в .ccache: следующие сборки перекомпилируют только изменённое
 ```
 
+### Виртуальная сборка и стенд QEMU
+`./build.sh --ccache --qemu` собирает те же пакеты и настройки для цели QEMU `armsr/armv8` (результат в `bin/targets/armsr/armv8/`). `tests/qemu/bench.sh`, запущенный от root, загружает этот образ с имитацией LAN и провайдера и проверяет функции сборки до роутера. Параметры и требования стенда описаны в [`AGENTS.md`](AGENTS.md#qemu-first).
+
 ## Сборка и релиз через GitHub Actions
 Workflow [`.github/workflows/build-ax3200.yml`](.github/workflows/build-ax3200.yml) запускает `build.sh --install-deps` на раннере GitHub (по умолчанию Ubuntu 26.04) и публикует файлы из `bin/targets/mediatek/mt7622/` — те же образы, `sha256sums` и buildinfo, что и при локальной сборке — как релиз GitHub. Запускается только вручную: *Actions → Build AX3200 firmware → Run workflow*. Параметры:
 * **Release tag** — пусто для следующего `v<версия OpenWrt>-ax3200-r<N>`;

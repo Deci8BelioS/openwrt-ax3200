@@ -48,6 +48,40 @@ documents do not cover.
 - If the agent reaches the router over Wi-Fi, start commands that restart Wi-Fi detached on the
   router, or the session dies with the link.
 
+### QEMU first
+
+- Build with `./build.sh --ccache --qemu` and run `tests/qemu/bench.sh` before a router test;
+  test on the router only what QEMU cannot show (the last item). The twin is `armsr/armv8` with
+  the seed's packages and `-mcpu=cortex-a53+crypto+crc`; it drops `ALL_KMODS` and skips the
+  vermagic sync, which both serve only the router's official kmods.
+- The router and the twin share no target tree (`target-aarch64_cortex-a53_musl` versus
+  `target-aarch64_generic_musl`, each with its own kernel headers). One checkout builds both;
+  the router's `.config`, manifest and `sha256sums` stay the same after a QEMU build.
+- ARM `virt` numbers virtio-MMIO cards in reverse order of the QEMU command line, so the bench
+  adds the WAN card first and the guest's `eth0` is LAN. armsr has no network layout of its own:
+  `board.d/99-default_network` makes `eth0` the LAN and `eth1` the WAN at first boot, so the
+  defaults that need `wan` run as on the router.
+- `mac80211_hwsim` radios come up as 6 GHz radios, which `77_wireless` does not configure for
+  the AX3200. The bench sets the AX3200 bands in the guest and runs `77_wireless` again. hwsim
+  rejects the antenna and distance settings (`-95` in the log); that is not a fault of the image.
+- The ISP side of the bench runs in network namespaces of the host's kernel: its PPPoE, PPTP and
+  L2TP servers use the host's `ppp_generic`, `pppoe`, `gre` and `l2tp_ppp` modules and
+  `/dev/ppp`.
+- QEMU cannot show the MT7622/MT7915 radios and WED, the PPE, the MT7531 ports, NAND/UBI, the
+  U-Boot environment, LEDs and buttons, or speed. Test those on the router.
+- `tests/qemu/bench.sh` runs the base checks and the groups `pppoe`, `wifi`, `pptp` and `l2tp`;
+  `--only pppoe,l2tp` runs some groups, `--official` boots the official armsr image after its
+  `sha256sums`, `--shell` opens a shell in the LAN namespace afterwards, `--hook <file>` sources
+  a Bash file after boot instead of the checks. Results and the serial console go to
+  `tmp/qemu-bench/`. A full run takes about 5 minutes.
+- The bench needs root with `NET_ADMIN` and `SYS_ADMIN`, `/dev/net/tun` and `/dev/ppp`, and the
+  host modules `ppp_generic`, `pppoe`, `gre`, `l2tp_ppp`. In a plain Debian container:
+  `docker run --rm -it --cap-add=NET_ADMIN --cap-add=SYS_ADMIN --security-opt seccomp=unconfined
+  --device=/dev/net/tun --device=/dev/ppp -v "$PWD:/work/openwrt" -w /work/openwrt debian:stable-slim`,
+  then `DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates bash coreutils findutils
+  grep sed gawk util-linux iproute2 qemu-system-arm qemu-efi-aarch64 dnsmasq bind9-dnsutils udhcpc
+  openssh-client curl gzip python3 iputils-ping iperf3 pppoe kea-dhcp6-server pptpd xl2tpd`.
+
 ## LuCI and ucode
 
 - Follow the layout of `luci-app-tuning`: a JS view, an rpcd ucode plugin in

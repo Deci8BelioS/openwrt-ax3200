@@ -24,6 +24,9 @@ Subsequent builds:
 ./build.sh --ccache   # compiler cache in .ccache: later builds only recompile what changed
 ```
 
+### QEMU twin and bench
+`./build.sh --ccache --qemu` builds the same packages and settings for QEMU's `armsr/armv8` target (output in `bin/targets/armsr/armv8/`). `tests/qemu/bench.sh`, run as root, boots that image with a simulated LAN and ISP and tests the build's functions before a router does. Its options and requirements are in [`AGENTS.md`](AGENTS.md#qemu-first).
+
 ## Build and Release with GitHub Actions
 The workflow [`.github/workflows/build-ax3200.yml`](.github/workflows/build-ax3200.yml) runs `build.sh --install-deps` on a GitHub-hosted runner (Ubuntu 26.04 by default) and publishes the files of `bin/targets/mediatek/mt7622/` — the same images, `sha256sums` and buildinfo files as a local build — as a GitHub release. It only runs on demand: *Actions → Build AX3200 firmware → Run workflow*. Options:
 * **Release tag** — empty for the next `v<OpenWrt version>-ax3200-r<N>`;
