@@ -194,6 +194,13 @@ if [ "$CCACHE" = 1 ]; then
     info "Compiler cache enabled (.ccache)"
 fi
 make defconfig
+# Kconfig silently drops selections for packages that the metadata scan missed.
+for pkg in xqled luci-app-xqled luci-i18n-xqled-es luci-i18n-xqled-ru; do
+    if ! grep -Fxq "CONFIG_PACKAGE_${pkg}=y" .config; then
+        error "Required package '${pkg}' was not selected after make defconfig."
+        exit 1
+    fi
+done
 success "Configuration applied successfully."
 phase_done "Configuration"
 

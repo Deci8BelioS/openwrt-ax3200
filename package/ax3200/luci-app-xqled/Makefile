@@ -8,3 +8,5 @@ LUCI_DEPENDS:=+xqled +luci-base
 LUCI_PKGARCH:=all
 
 include $(TOPDIR)/feeds/luci/luci.mk
+
+# call BuildPackage - OpenWrt buildroot signature
