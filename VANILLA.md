@@ -26,7 +26,7 @@ Preinit checks for the sysupgrade configuration archive and existing wireless/ax
 
 ## Internet LED
 
-The image includes xqled 0.1.5, its LuCI page under System → Internet LED, and Spanish translations. The monitor is enabled on new configurations. It uses the blue and amber Internet LEDs to indicate connectivity, and leaves the power LED alone. ICMP probes measure reachability to their configured targets.
+The image includes xqled 0.1.5, its LuCI page under System → Internet LED, and Spanish and Russian translations. English is the built-in source language. Russian can be selected in LuCI. The Russian catalog in this image covers xqled. The monitor is enabled on new configurations. It uses the blue and amber Internet LEDs to indicate connectivity, and leaves the power LED alone. ICMP probes measure reachability to their configured targets.
 
 The board no longer creates the stock WAN activity trigger. On upgrade, the first-boot migration removes the unmodified OpenWrt `system.led_wan` rule and preserves customized rules, other LEDs and any existing `/etc/config/xqled_monitor` settings. If a custom rule already uses either Internet LED or a legacy xqled controller is present, xqled stays inactive to avoid competing writers. Resolve that conflict before starting the monitor. On PPPoE, select the actual IPv6 interface in LuCI if netifd exposes it as `wan_6` instead of `wan6`.
 

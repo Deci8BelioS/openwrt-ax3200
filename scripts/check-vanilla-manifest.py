@@ -10,7 +10,7 @@ luci-i18n-base-es luci-i18n-firewall-es luci-i18n-package-manager-es
 luci-i18n-footstrap-es luci-i18n-https-dns-proxy-es
 https-dns-proxy luci-app-https-dns-proxy nano htop iperf3 curl bind-dig
 ethtool mtr-nojson ip-full kmod-tcp-bbr wpad-mbedtls
-xqled luci-app-xqled luci-i18n-xqled-es
+xqled luci-app-xqled luci-i18n-xqled-es luci-i18n-xqled-ru
 """.split())
 forbidden = set("""
 bridger tcpdump-mini tcpdump zram-swap collectd ddns-scripts etherwake
@@ -36,7 +36,7 @@ def main():
     extra = (forbidden & packages) | {
         name for name in packages
         if name.startswith("collectd-mod-")
-        or (name.startswith("luci-i18n-") and name.endswith("-ru"))
+        or (name.startswith("luci-i18n-") and name.endswith("-ru") and name not in required)
     }
     if missing or extra:
         print("Missing required packages:", ", ".join(sorted(missing)) or "none")
