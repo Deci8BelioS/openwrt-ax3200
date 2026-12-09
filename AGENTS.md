@@ -2,11 +2,13 @@
 
 Guidance for AI coding agents (and people) working on this repository.
 
-**Read the documentation first:** `README.md` (what the build does and why), `BUILDING.md`
-(how it is built and released), `UPGRADING.md` (every file this fork adds or changes, and how it
-is ported to a new OpenWrt release), `RESEARCH.md` (the measurements behind the defaults; each
-section ends with its decision, so do not propose a rejected option again without new data) and
-`TODO.md` (patches to drop once upstream has the fix, deferred candidates).
+**Documentation, read by topic:**
+- `README.md`: what the build does, for users; `BUILDING.md`: building and releasing.
+- `UPGRADING.md`: every file the fork adds or changes (1.2), what waits upstream and when to drop
+  the fork's copy (1.3), moving to a new OpenWrt release (2, 3).
+- `RESEARCH.md`: the measurements behind the defaults, a section per topic, each ending with its
+  decision. Do not propose a rejected option again without new data.
+
 OpenWrt's own `.github/llm-review-rules.md` applies to patches. This file only adds what those
 documents do not cover.
 
@@ -15,10 +17,11 @@ documents do not cover.
 - **Measure before changing a default**, and record the setup, method, numbers and decision in
   `RESEARCH.md`.
 - **Keep the documentation of the fork complete:** a new file or an edit of an upstream file goes
-  into the table in `UPGRADING.md` section 1.2, a new assumption about upstream into the
-  checklist in section 3.6.
+  into the table in `UPGRADING.md` section 1.2, a change sent upstream into section 1.3, a new
+  assumption about upstream into the checklist in section 3.6.
 - **The owner's devices:** flashing, rebooting or changing the configuration of the owner's
-  router needs the owner's explicit OK for that step.
+  router needs the owner's explicit OK for each step. Say what the step does (reboot, minutes
+  without network) before asking.
 
 ## Building and testing
 
@@ -64,9 +67,6 @@ documents do not cover.
 - `mac80211_hwsim` radios come up as 6 GHz radios, which `77_wireless` does not configure for
   the AX3200. The bench sets the AX3200 bands in the guest and runs `77_wireless` again. hwsim
   rejects the antenna and distance settings (`-95` in the log); that is not a fault of the image.
-- The ISP side of the bench runs in network namespaces of the host's kernel: its PPPoE, PPTP and
-  L2TP servers use the host's `ppp_generic`, `pppoe`, `gre` and `l2tp_ppp` modules and
-  `/dev/ppp`.
 - QEMU cannot show the MT7622/MT7915 radios and WED, the PPE, the MT7531 ports, NAND/UBI, the
   U-Boot environment, LEDs and buttons, or speed. Test those on the router.
 - `tests/qemu/bench.sh` runs the base checks and the groups `pppoe`, `wifi`, `pptp` and `l2tp`;
@@ -74,8 +74,9 @@ documents do not cover.
   `sha256sums`, `--shell` opens a shell in the LAN namespace afterwards, `--hook <file>` sources
   a Bash file after boot instead of the checks. Results and the serial console go to
   `tmp/qemu-bench/`. A full run takes about 5 minutes.
-- The bench needs root with `NET_ADMIN` and `SYS_ADMIN`, `/dev/net/tun` and `/dev/ppp`, and the
-  host modules `ppp_generic`, `pppoe`, `gre`, `l2tp_ppp`. In a plain Debian container:
+- The ISP side of the bench runs in network namespaces of the host's kernel, so the bench needs
+  root with `NET_ADMIN` and `SYS_ADMIN`, `/dev/net/tun`, `/dev/ppp` and the host modules
+  `ppp_generic`, `pppoe`, `gre`, `l2tp_ppp`. In a plain Debian container:
   `docker run --rm -it --cap-add=NET_ADMIN --cap-add=SYS_ADMIN --security-opt seccomp=unconfined
   --device=/dev/net/tun --device=/dev/ppp -v "$PWD:/work/openwrt" -w /work/openwrt debian:stable-slim`,
   then `DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates bash coreutils findutils
@@ -151,35 +152,11 @@ documents do not cover.
   `CONFIG_DEVEL=y` and `CONFIG_BPF_TOOLCHAIN_HOST=y`: without `CONFIG_DEVEL` the choice is hidden
   and main builds LLVM from source.
 
-Waiting upstream (update this list when one is merged or closed, and drop the fork's copy as
-`TODO.md` describes):
-
-| Change in this fork | Submitted as |
-|---|---|
-| `971` flowtable: fetch the hardware counters before a flow is removed | superseded by Pablo Neira Ayuso's "netfilter: flowtable: retrieve stats on flow deletion" ([nf-next v4](https://lore.kernel.org/netfilter-devel/20261029122749.196486-1-pablo@netfilter.org/)), which needs a backport with its mtk_ppe part adapted to `736-03`/`736-04`; carried as `708` in [openwrt/openwrt#26107](https://github.com/openwrt/openwrt/pull/26107) meanwhile |
-| `970` PPE flow accounting (a copy of `736-06` from #26107) | [openwrt/openwrt#26107](https://github.com/openwrt/openwrt/pull/26107) (Alexander Goodkind; our #26081 was closed in its favour) |
-| `976` | in main as `042f7034ea` (Shi Jiayang, `pending-6.18/967-44-…`; our [openwrt/openwrt#26178](https://github.com/openwrt/openwrt/pull/26178) was closed in its favour); the `[25.12]` backport with the bridger update is [openwrt/openwrt#26484](https://github.com/openwrt/openwrt/pull/26484) |
-| bridger update to `4b63ed4` | not submitted: OpenWrt main has `2a2d126` since `fbbcf2f78b`; drop ours once OpenWrt updates past `4b63ed4` |
-| bridger `patches/100-…` | [nbd168/bridger#17](https://github.com/nbd168/bridger/pull/17) |
-| uclient `patches/10[0-2]-…` (header lines longer than 4 KiB, hangs on an invalid response) | [openwrt/uclient#22](https://github.com/openwrt/uclient/pull/22), closed on 2026-11-15 in favour of [openwrt/uclient#20](https://github.com/openwrt/uclient/pull/20) (Filip722), which took up our review: header lines up to 64 KiB, the same `UCLIENT_ERROR_INVALID_RESPONSE`, also for an invalid chunk length |
-| `feeds-patches/luci/` (DDNS status) | [openwrt/luci#9154](https://github.com/openwrt/luci/pull/9154), in LuCI master since 2026-10-30 (`967b74154a`, `377df0286d`); waiting for `openwrt-25.12` |
-| DFS checkbox of `feeds-patches/luci/0003` (from the Archer A5 v4 build) | [openwrt/luci#9295](https://github.com/openwrt/luci/pull/9295), sent from the Archer build. In LuCI master since 2026-11-23 (`8cbf099781`) as a plain *Exclude DFS channels* flag, in `openwrt-25.12` since 2026-11-26 (`0ffd555907`); replace ours with the next LuCI feed revision ([UPGRADING.md 1.3](UPGRADING.md#13-patches-shared-with-the-archer-a5-v4-build)) |
-| `feeds-patches/packages/0002` (https-dns-proxy, from the Archer build) | [openwrt/packages#31416](https://github.com/openwrt/packages/pull/31416), sent from the Archer build, closed on 2026-11-26 in favour of the same fix in [mossdef-org/https-dns-proxy#13](https://github.com/mossdef-org/https-dns-proxy/pull/13) (open) |
-| netifd `patches/000[1-6]-…` (the shutdown fixes of netifd master) | [openwrt/netifd#116](https://github.com/openwrt/netifd/pull/116), cherry-picks for netifd's `openwrt-25.12` branch; the `[25.12]` package update follows once that branch has them |
-| `981` pppoe: wait for RCU readers before reusing a socket (`e7b01bc0202a`) | [openwrt/openwrt#26994](https://github.com/openwrt/openwrt/pull/26994), `[25.12]` only: main has only Linux 6.18, which gets the fix with 6.18.65. The bot wants a cherry-pick line, so a maintainer must comment `[allow cherry-pick]` |
-| `wifi-scripts` `hostapd.uc`: drop `acs_exclude_dfs` only where 160 MHz needs DFS | [openwrt/openwrt#26996](https://github.com/openwrt/openwrt/pull/26996) (main), reworked on 2026-11-29 (`1dc32501e0`) after an ath11k test by the author of #26398. The rule checks the radio's channel flags because self-managed radios such as ath11k can have a DFS-free 160 MHz block; the `[25.12]` cherry-pick follows the merge. Related to [openwrt/openwrt#26398](https://github.com/openwrt/openwrt/pull/26398), which touches the same spot |
-| `wifi-scripts` `mac80211.sh`: use `country_code` for `iw reg set` in `setup_phy` | In OpenWrt main as `56d466a75d` (Felix Fietkau), not in `openwrt-25.12`; carried here as a cherry-pick so the channel flags are read under the configured country. Drop it once 25.12 has it |
-| `ppp6-up`: no `<iface>_6` next to a configured DHCPv6 interface | [openwrt/openwrt#26998](https://github.com/openwrt/openwrt/pull/26998) (main), as a check in `ppp.sh` because main's jailed pppd cannot read the configuration; the `[25.12]` cherry-pick follows the merge |
-| mt76 `0345` (RX reordering with WED v1) | linux-wireless, `[PATCH mt76]`, 2026-11-28, Message-ID `20261128115048.84165-1-dreyksmail@gmail.com`; accepted the same day into Felix Fietkau's `mt76` branch ([nbd168/wireless](https://github.com/nbd168/wireless/commit/e65c6a4e5b1e) `e65c6a4e5b1e`, unchanged); drop ours once 25.12's mt76 has it |
-| `feeds-patches/packages/0003` (https-dns-proxy daemon 2026.10.19) | [mossdef-org/https_dns_proxy#1](https://github.com/mossdef-org/https_dns_proxy/pull/1), the aarond10 merge into the branch the package builds; the package bump follows. The reload fix of the init script is [mossdef-org/https-dns-proxy#14](https://github.com/mossdef-org/https-dns-proxy/pull/14) (not carried here) |
-| `feeds-patches/packages/0005` (https-dns-proxy: the DoH servers of dnsmasq kept across a reboot) | [mossdef-org/https-dns-proxy#16](https://github.com/mossdef-org/https-dns-proxy/pull/16), 2026-12-07, with a test of the package |
-| mt76 `0329` (from the Archer build) | [openwrt/mt76#1191](https://github.com/openwrt/mt76/pull/1191), sent from the Archer build |
-| `feeds-patches/packages/0001` (xl2tpd as C17, from the Archer build) | Fixed by others: [openwrt/packages#31377](https://github.com/openwrt/packages/pull/31377) (xl2tpd 1.3.20), in master since 2026-11-21; not in `openwrt-25.12` |
+Changes waiting upstream, and when to drop the fork's copy: `UPGRADING.md` section 1.3. Update it
+when a status changes.
 
 ## Working with the owner
 
 - Plan larger features first and get the plan approved.
-- Tests on the owner's devices go step by step, each with the owner's consent; say what a step
-  does (reboot, minutes without network) before asking.
 - Report what actually happened, including failed steps and results that contradict an earlier
   conclusion.

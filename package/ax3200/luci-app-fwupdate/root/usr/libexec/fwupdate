@@ -88,7 +88,7 @@ function extract_detail(out, rc) {
 // null on success, otherwise 'network', 'tls', 'response', 'stalled' (deadline reached)
 // or 'http <code>'.
 // Note: uclient-fetch follows HTTP Location headers without restricting scheme downgrades
-// (https -> http); kept as is (TODO.md).
+// (https -> http); kept as is.
 function fetch(url, file, timeout, deadline) {
 	const tmo = file + '.timeout';
 	unlink(tmo);
