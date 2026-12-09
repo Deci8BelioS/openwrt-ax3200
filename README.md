@@ -16,10 +16,12 @@ This repository (branch **`xq-25.12`**) is a fork of the stable **OpenWrt 25.12.
 
 The goal of the build is **line-rate 1 Gbps wired and Wi-Fi 6 throughput, low latency, U-Boot NVRAM anti-brick protection and a complete out-of-the-box home router feature set**, while staying compatible with the official OpenWrt package repository.
 
+**Discussion and user reports:** [4PDA](https://4pda.to/forum/index.php?showtopic=1033757&view=findpost&p=145624215) (in Russian) · [OpenWrt Forum](https://forum.openwrt.org/t/openwrt-25-12-6-for-xiaomi-ax3200-redmi-ax6s-hardware-offload-fixes-operating-modes-updates-from-luci-and-more/255203) · [Reddit r/openwrt](https://www.reddit.com/r/openwrt/comments/1xp2896/i_made_an_openwrt_2512_build_for_the_xiaomi/)
+
 > [!WARNING]
 > Wi-Fi is **enabled on first boot with the public default password `12345678`** and the web interface has **no root password**. Set both right after flashing (LuCI → *System → Administration* and *Network → Wireless*).
 
-**Contents:** [Highlights](#highlights) · [Installation](#installation) · [Key changes](#key-changes) · [Operating modes](#operating-modes) · [Firmware updates](#firmware-updates) · [SQM or hardware offloading?](#sqm-or-hardware-offloading) · [Wi-Fi 160 MHz and VR](#wi-fi-at-160-mhz-he160-and-vr-streaming) · [Pre-installed packages](#pre-installed-packages) · [Building](BUILDING.md) · [Updating to a new release](UPGRADING.md) · [Research and measurements](RESEARCH.md)
+**Contents:** [Highlights](#highlights) · [Installation](#installation) · [Key changes](#key-changes) · [Operating modes](#operating-modes) · [Firmware updates](#firmware-updates) · [SQM or hardware offloading?](#sqm-or-hardware-offloading) · [Wi-Fi 160 MHz and VR](#wi-fi-at-160-mhz-he160-and-vr-streaming) · [Pre-installed packages](#pre-installed-packages) · [Sent upstream](#sent-upstream) · [Building](BUILDING.md) · [Updating to a new release](UPGRADING.md) · [Research and measurements](RESEARCH.md)
 
 ---
 
@@ -377,6 +379,21 @@ Measured with a 2×2 HE160 laptop as the headset about 1 m from the router (link
   * `luci-app-fwupdate`: firmware updates (*System → AX3200 / AX6S build updates*), a package of this build in `package/ax3200/`;
   * `bridger`: wired → Wi-Fi traffic in hardware, off by default, enabled by the *Maximum throughput* mode ([section 2](#2-hardware-nat-and-wi-fi-6-acceleration-hfo--wed)).
 * **Monitoring and diagnostics:** `luci-app-nlbwmon` (per-client traffic accounting), `luci-app-statistics` (`collectd` graphs of CPU load and frequency, RAM, `br-lan`/`wan`, Wi-Fi, conntrack, hardware sensors and the MT7915E temperature; the `wan` graph includes offloaded traffic, see [Interface graphs with offloading](#2-hardware-nat-and-wi-fi-6-acceleration-hfo--wed)), `luci-app-ttyd` (web terminal), CLI tools `htop`, `nano`, `curl`, `iperf3`, `ethtool`, `tcpdump-mini`, `bind-dig`, `mtr-nojson` and the full `ip` command (`ip-full`, which packages such as Steer of Zapret Manager need).
+
+---
+
+## Sent Upstream
+
+Fixes that matter beyond this build go to the OpenWrt developers. Once one is in OpenWrt, the build switches to the upstream version.
+
+* **Traffic accounting with hardware offloading.** Kernel: the netfilter maintainer Pablo Neira Ayuso reworked our patch into [his own](https://lore.kernel.org/netfilter-devel/20261029122749.196486-1-pablo@netfilter.org/), merged into net-next. OpenWrt: our fix is part of [openwrt/openwrt#26107](https://github.com/openwrt/openwrt/pull/26107) by Alexander Goodkind, tested on this router.
+* **Wired → Wi-Fi traffic in hardware (bridger).** The kernel fix is in OpenWrt main (the same fix by Shi Jiayang); its backport to 25.12 with the bridger update is [openwrt/openwrt#26484](https://github.com/openwrt/openwrt/pull/26484). A fix in bridger itself: [nbd168/bridger#17](https://github.com/nbd168/bridger/pull/17).
+* **The Overview hanging without internet because of DDNS:** [merged into LuCI](https://github.com/openwrt/luci/pull/9154).
+* **Downloads from GitHub with `uclient-fetch`:** our openwrt/uclient#22 was closed in favour of [openwrt/uclient#20](https://github.com/openwrt/uclient/pull/20) by another author, which took up our review (header lines up to 64 KiB, an error instead of a hang). A download stopped by a signal, for example on a timeout, no longer looks complete: [openwrt/uclient#23](https://github.com/openwrt/uclient/pull/23).
+* **PPPoE.** A kernel fix for the PPPoE session lookup is in OpenWrt 25.12 ([openwrt/openwrt#26994](https://github.com/openwrt/openwrt/pull/26994)). On a firmware update the router ends its PPPoE session properly, so a provider that allows one session does not reject the new login: the netifd fixes of OpenWrt main are proposed for 25.12 in [openwrt/netifd#116](https://github.com/openwrt/netifd/pull/116). No second IPv6 client next to a DHCPv6 interface you set up yourself, which restarted several times a second: [openwrt/openwrt#26998](https://github.com/openwrt/openwrt/pull/26998).
+* **Wi-Fi at 160 MHz:** with automatic channel selection and *Exclude DFS channels*, 5 GHz no longer fails to start where 160 MHz needs DFS channels: [openwrt/openwrt#26996](https://github.com/openwrt/openwrt/pull/26996).
+* **Wi-Fi offloading (WED):** the driver puts received 5 GHz packets back in order when WED does not handle receiving, as on this router. Merged into the mt76 driver ([e65c6a4e5b1e](https://github.com/nbd168/wireless/commit/e65c6a4e5b1e)).
+* **Encrypted DNS (`https-dns-proxy`):** a reload no longer leaves the addresses of removed proxies in the DNS server list: [mossdef-org/https-dns-proxy#14](https://github.com/mossdef-org/https-dns-proxy/pull/14). After a reboot no queries go to the provider's DNS until the proxies start: [mossdef-org/https-dns-proxy#16](https://github.com/mossdef-org/https-dns-proxy/pull/16).
 
 ---
 
