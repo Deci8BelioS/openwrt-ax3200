@@ -65,7 +65,7 @@ git log --oneline --no-merges $BASE..xq-25.12 --author=remittor --author='David 
 | File | Vanilla change |
 |---|---|
 | `ax3200.config` | Official LuCI, Spanish, Footstrap, DoH, selected CLI tools; exclude custom apps, bridger, tcpdump-mini, zram-swap; enable Wi-Fi with generated credentials. |
-| `feeds-patches/luci/*`, `feeds-patches/packages/0001*,0004*` | Removed; retain the two DoH fixes. |
+| `feeds-patches/luci/*`, `feeds-patches/packages/0001*,0004*` | Removed. Retain the DoH patches `0002`, `0003` and `0005`, applied in that order. Patch `0005` preserves the DNS settings across a reboot while DoH is enabled. |
 | `package/base-files/files/lib/preinit/80_mount_root` | Record a fresh-config marker only before restore/wifi generation, with no backup archive or existing wireless/ax3200 configuration. |
 | `package/base-files/files/etc/uci-defaults/77_wireless` | Fresh-only Wi-Fi setup, one random 24-hex-character key shared by both bands, authentication before enabling; no fixed key. |
 | `files/etc/uci-defaults/99-custom-settings` | Fresh-only UCI defaults; remove excluded app settings and added DoH providers. |

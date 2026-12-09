@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dreyk <dreyksmail@gmail.com>
+Date: Mon, 7 Dec 2026 21:10:00 +0200
+Subject: [PATCH] https-dns-proxy: keep the DoH servers of dnsmasq across a
+ reboot
+
+On a reboot the service runs its usual stop: the backup of the dnsmasq
+settings is restored and committed. The next boot then starts dnsmasq
+with the resolv file and without the proxy servers, while the service
+itself waits for its interface trigger. Until the proxies run, every
+query goes to the DNS servers of the ISP. A power cut or a sysupgrade
+keeps the DoH settings instead, and the proxies come up with them as
+usual.
+
+Leave the dnsmasq settings alone when an enabled service shuts down; a
+disabled service is stopped and restored as before.
+
+Seen on a Redmi AX6S (OpenWrt 25.12.6, this package 2026.10.19): after
+a reboot dnsmasq used only the two servers of the ISP from the moment
+the WAN came up until the proxies started, about 9 s. With the change
+it used only 127.0.0.1#5053-5056 from the start, and the proxies
+answered 8 s after the WAN came up. New tests of the package cover it
+(135 tests pass; the first fails without the change).
+---
+ net/https-dns-proxy/Makefile                     |  2 +-
+ .../files/etc/init.d/https-dns-proxy             |  8 ++++++++
+ net/https-dns-proxy/tests/run_tests.sh           | 16 ++++++++++++++++
+ 3 files changed, 25 insertions(+), 1 deletion(-)
+
+diff --git a/net/https-dns-proxy/Makefile b/net/https-dns-proxy/Makefile
+index 5cde0c731..3c1911fef 100644
+--- a/net/https-dns-proxy/Makefile
++++ b/net/https-dns-proxy/Makefile
+@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=https-dns-proxy
+ PKG_VERSION:=2026.10.19
+-PKG_RELEASE:=1
++PKG_RELEASE:=2
+ PKG_CPE_ID:=cpe:/a:mossdef:https-dns-proxy
+ 
+ PKG_SOURCE_PROTO:=git
+diff --git a/net/https-dns-proxy/files/etc/init.d/https-dns-proxy b/net/https-dns-proxy/files/etc/init.d/https-dns-proxy
+index b358bbec1..5066b0581 100755
+--- a/net/https-dns-proxy/files/etc/init.d/https-dns-proxy
++++ b/net/https-dns-proxy/files/etc/init.d/https-dns-proxy
+@@ -251,6 +251,14 @@ boot() {
+ 	rc_procd start_service 'on_boot' && service_started 'on_boot'
+ }
+ 
++# A reboot leaves the DoH servers of dnsmasq in place, as a power cut or a sysupgrade does:
++# restoring them here would send DNS to the ISP from the next boot until the proxies run.
++# A disabled service is stopped and restored as before.
++shutdown() {
++	enabled && return 0
++	stop
++}
++
+ load_package_config() {
+ 	local param="$1"
+ 	config_load "$packageName"
+diff --git a/net/https-dns-proxy/tests/run_tests.sh b/net/https-dns-proxy/tests/run_tests.sh
+index 59ce829ec..cc1545d8b 100644
+--- a/net/https-dns-proxy/tests/run_tests.sh
++++ b/net/https-dns-proxy/tests/run_tests.sh
+@@ -514,6 +514,22 @@ dhcp_backup 'restore'
+ val="$(uci_get "dhcp" "cfg01" "server")"
+ assert_eq "dhcp_backup restore: no proxy server left in dnsmasq" "" "$val"
+ 
++# Test: a reboot of an enabled service keeps the DoH servers of dnsmasq (no stop, so no restore);
++# a disabled service is stopped as before
++assert_eq "shutdown() is defined by the init script" "function" "$(type -t shutdown)"
++if [ "$(type -t shutdown)" = "function" ]; then
++	stop() { stop_called=1; }
++	enabled() { return 0; }
++	stop_called=0
++	shutdown
++	assert_eq "shutdown of an enabled service: no stop" "0" "$stop_called"
++	enabled() { return 1; }
++	stop_called=0
++	shutdown
++	assert_eq "shutdown of a disabled service: stop" "1" "$stop_called"
++	unset -f stop enabled
++fi
++
+ printf "\n##\n## 06: dnsmasq_instance_append_force_dns_port\n##\n\n"
+ 
+ rm -f "$__uci_store"/*
+-- 
+2.47.3
+
