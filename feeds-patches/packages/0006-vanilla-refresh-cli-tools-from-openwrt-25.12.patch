@@ -1,0 +1,116 @@
+Refresh htop, iperf3, nano and curl from OpenWrt packages 9e2f5d8e57f12a79ca90cd40d38452047fcb4e40.
+
+diff --git a/admin/htop/Makefile b/admin/htop/Makefile
+index 696f777..fb8e904 100644
+--- a/admin/htop/Makefile
++++ b/admin/htop/Makefile
+@@ -8,12 +8,12 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=htop
+-PKG_VERSION:=3.5.1
++PKG_VERSION:=3.5.3
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://codeload.github.com/htop-dev/htop/tar.gz/$(PKG_VERSION)?
+-PKG_HASH:=dfc4a09845e9bc86f466a722e62b8f87d59028ff39689077ff2257a6a605061d
++PKG_HASH:=edf25ee020a5263ffbef9eef5a8c14392bf74e78b3d5c8bc64d9343dd9a82605
+ 
+ PKG_LICENSE:=GPL-2.0-or-later
+ PKG_LICENSE_FILES:=COPYING
+diff --git a/net/curl/Config.in b/net/curl/Config.in
+index c51db0c..d97ad66 100644
+--- a/net/curl/Config.in
++++ b/net/curl/Config.in
+@@ -84,15 +84,6 @@ config LIBCURL_SSH2
+ 	bool "SCP / SFTP protocol"
+ 	default n
+ 
+-config LIBCURL_SMB
+-	bool "SMB protocol (CIFS)"
+-	depends on LIBCURL_CRYPTO_AUTH && (LIBCURL_GNUTLS || LIBCURL_OPENSSL)
+-	default n
+-config LIBCURL_NO_SMB
+-	string "SMB require 'cryptographic authentication' and either 'GnuTLS' or 'OpenSSL'"
+-	depends on !LIBCURL_CRYPTO_AUTH || (!LIBCURL_GNUTLS && !LIBCURL_OPENSSL)
+-	default "!"
+-
+ config LIBCURL_SMTP
+ 	bool "SMTP / SMTPS protocol"
+ 	default n
+diff --git a/net/curl/Makefile b/net/curl/Makefile
+index 52d94c4..d2cbe75 100644
+--- a/net/curl/Makefile
++++ b/net/curl/Makefile
+@@ -9,13 +9,13 @@ include $(TOPDIR)/rules.mk
+ include $(INCLUDE_DIR)/nls.mk
+ 
+ PKG_NAME:=curl
+-PKG_VERSION:=8.22.0
++PKG_VERSION:=8.23.0
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
+ PKG_SOURCE_URL:=https://github.com/curl/curl/releases/download/curl-$(subst .,_,$(PKG_VERSION))/ \
+ 	https://curl.se/download/
+-PKG_HASH:=f7ef3ae8a22e521f289803fe93543eb64c329b58aa73a9e224dfd915a2a5f4f7
++PKG_HASH:=8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
+ 
+ PKG_LICENSE:=MIT
+ PKG_LICENSE_FILES:=COPYING
+@@ -51,8 +51,6 @@ PKG_CONFIG_DEPENDS:= \
+   CONFIG_LIBCURL_POP3 \
+   CONFIG_LIBCURL_RTSP \
+   CONFIG_LIBCURL_NO_RTSP \
+-  CONFIG_LIBCURL_SMB \
+-  CONFIG_LIBCURL_NO_SMB \
+   CONFIG_LIBCURL_SMTP \
+   CONFIG_LIBCURL_TELNET \
+   CONFIG_LIBCURL_TFTP \
+@@ -152,7 +150,6 @@ CONFIGURE_ARGS += \
+ 	$(call autoconf_bool,CONFIG_LIBCURL_LDAPS,ldaps) \
+ 	$(call autoconf_bool,CONFIG_LIBCURL_POP3,pop3) \
+ 	$(call autoconf_bool,CONFIG_LIBCURL_RTSP,rtsp) \
+-	$(call autoconf_bool,CONFIG_LIBCURL_SMB,smb) \
+ 	$(call autoconf_bool,CONFIG_LIBCURL_SMTP,smtp) \
+ 	$(call autoconf_bool,CONFIG_LIBCURL_TELNET,telnet) \
+ 	$(call autoconf_bool,CONFIG_LIBCURL_TFTP,tftp) \
+diff --git a/net/iperf3/Makefile b/net/iperf3/Makefile
+index 4bd3f7e..92613cc 100644
+--- a/net/iperf3/Makefile
++++ b/net/iperf3/Makefile
+@@ -8,12 +8,12 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=iperf
+-PKG_VERSION:=3.20
++PKG_VERSION:=3.22
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://downloads.es.net/pub/iperf
+-PKG_HASH:=3acc572d1ecca4e0b20359c7bf0132ddc80d982efeee20c86f6726a9a6094388
++PKG_HASH:=1c0d0fb02c52626111d6e132db80edfbf27bbaff8bd9245df2a371dcb0b35a92
+ 
+ PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
+ PKG_LICENSE:=BSD-3-Clause
+diff --git a/utils/nano/Makefile b/utils/nano/Makefile
+index a937948..35f2cf6 100644
+--- a/utils/nano/Makefile
++++ b/utils/nano/Makefile
+@@ -8,12 +8,12 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=nano
+-PKG_VERSION:=9.2
++PKG_VERSION:=9.3
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
+ PKG_SOURCE_URL:=@GNU/nano
+-PKG_HASH:=05ecb99247b782e8a5b3a25ed4101dd034b0236902f7449bc9795b717642f7e9
++PKG_HASH:=a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d
+ 
+ PKG_LICENSE:=GPL-3.0-or-later
+ PKG_LICENSE_FILES:=COPYING
