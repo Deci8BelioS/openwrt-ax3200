@@ -153,9 +153,23 @@ bash vanilla/sync-xqled.sh
 info "Updating and installing OpenWrt package feeds..."
 ./scripts/feeds update -a
 
-# Vanilla LuCI must come from the pinned official checkout, without local changes.
-if ! git -C feeds/luci diff --quiet HEAD -- || [ -n "$(git -C feeds/luci ls-files --others --exclude-standard)" ]; then
+# Accept the pinned LuCI tree or exactly the result of our tracked patches on a rebuild.
+if [ -n "$(git -C feeds/luci ls-files --others --exclude-standard)" ] ||
+   ! git -C feeds/luci diff --cached --quiet HEAD --; then
     error "LuCI feed has local changes. Use a fresh checkout for the Vanilla build."
+    exit 1
+fi
+if ! git -C feeds/luci diff --quiet HEAD -- && ! (
+    index_dir=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "$index_dir"' EXIT
+    export GIT_INDEX_FILE="$index_dir/index"
+    git -C feeds/luci read-tree HEAD || exit 1
+    for patch in "$PWD"/feeds-patches/luci/*.patch; do
+        git -C feeds/luci apply --cached "$patch" || exit 1
+    done
+    git -C feeds/luci diff --quiet --
+); then
+    error "LuCI feed has local changes beyond the tracked patches. Use a fresh checkout for the Vanilla build."
     exit 1
 fi
 
