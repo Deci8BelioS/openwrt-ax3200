@@ -35,3 +35,6 @@ git-src
 .ccache
 .vscode*
 /files/etc/ax3200_release
+/package/ax3200/xqled/
+/package/ax3200/luci-app-xqled/
+/.xqled-source

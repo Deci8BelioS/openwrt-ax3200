@@ -81,9 +81,7 @@ jobs:
           PYTHONPYCACHEPREFIX="$RUNNER_TEMP/vanilla-pycache" python3 -m py_compile scripts/check-vanilla-manifest.py
           python3 scripts/test-vanilla-wireless.py
           sh -n hook_prepare_rootfs.sh
-          for script in package/ax3200/xqled/files/{98-xqled-drop-stock-wan-led,90-xqled-monitor,xqled.init,xqled-monitor,xqled.rpc}; do
-            sh -n "$script"
-          done
+          bash -n vanilla/sync-xqled.sh
           python3 vanilla/test-validation.py
           grep -qx 'CONFIG_ALL_KMODS=y' ax3200.config
           grep -qx '# CONFIG_KERNEL_KALLSYMS is not set' ax3200.config
@@ -177,11 +175,7 @@ jobs:
           paths=(ax3200.config config include target scripts tools toolchain package
                  feeds.conf.default feeds-patches rules.mk Makefile Config.in build.sh
                  vermagic_update.sh 'vermagic-mediatek-mt7622-*.list'
-                 .github/workflows/build-ax3200.yml
-                 ':(exclude)package/ax3200/xqled/files'
-                 ':(exclude)package/ax3200/luci-app-xqled/htdocs'
-                 ':(exclude)package/ax3200/luci-app-xqled/po'
-                 ':(exclude)package/ax3200/luci-app-xqled/root')
+                 .github/workflows/build-ax3200.yml)
           hash=$(git ls-files --stage -z -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
           echo "Kernel-source fingerprint: $hash"
@@ -231,6 +225,7 @@ jobs:
           mkdir -p release
           find "$TARGET_DIR" -maxdepth 1 -type f -exec cp {} release/ \;
           (cd release && sha256sum -c --quiet sha256sums)
+          cp .xqled-source release/xqled-source.txt
           prefix=openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s
           test -s "release/$prefix-squashfs-sysupgrade.itb"
           test -s "release/$prefix-factory.bin"

@@ -146,6 +146,9 @@ if [ "$(id -u)" -eq 0 ]; then
     export FORCE_UNSAFE_CONFIGURE=1
 fi
 
+info "Fetching xqled and its LuCI app..."
+bash vanilla/sync-xqled.sh
+
 # 2. Update and install package feeds
 info "Updating and installing OpenWrt package feeds..."
 ./scripts/feeds update -a

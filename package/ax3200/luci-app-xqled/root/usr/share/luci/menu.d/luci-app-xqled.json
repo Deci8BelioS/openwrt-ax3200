@@ -1,8 +1,0 @@
-{
-  "admin/system/xqled": {
-    "title": "Internet LED",
-    "order": 65,
-    "action": { "type": "view", "path": "xqled/settings" },
-    "depends": { "acl": ["luci-app-xqled"], "uci": { "xqled_monitor": true } }
-  }
-}
