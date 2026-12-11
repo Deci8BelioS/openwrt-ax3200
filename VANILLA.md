@@ -36,7 +36,7 @@ The next firmware build and device validation are pending. Confirm the first boo
 
 In GitHub Actions, open Build AX3200 firmware, select vanilla, leave release_tag empty, disable publish_release and enable use_build_cache. GitHub may display the workflow name from the default branch. The workflow produces artifacts, not a stable release. Do not use the inherited updater or Dreyk007's automatic upgrade guide for this branch. The initial build is a test, not authorization to install the firmware.
 
-The inherited core-package, kernel, host-tools, toolchain and container workflows ignore pushes to vanilla. The AX3200 workflow runs a mocked Wi-Fi initialization test before building, including retained settings and entropy failure; it is not a substitute for on-device verification.
+Build AX3200 Vanilla firmware is the only workflow defined under `.github/workflows` on `vanilla`. The inherited workflow definitions are archived under `.github/disabled-workflows`. The AX3200 workflow runs a mocked Wi-Fi initialization test before building, including retained settings and entropy failure. Device verification is still required.
 
 The https-dns-proxy reboot fix keeps dnsmasq pointed at the local DoH proxies when the service is enabled. DNS may be temporarily unavailable while the proxies start after a reboot. A disabled service still restores the original DNS settings.
 
