@@ -26,6 +26,8 @@ Preinit checks for the sysupgrade configuration archive and existing wireless/ax
 
 ## Internet LED
 
+The firmware includes the xqled APK signing key at `/etc/apk/keys/xqled.pem`. LuCI can install signed APKs from xqled releases starting with `v0.1.6`. Install the backend before the LuCI app and its translations. On an existing firmware build, copy the public key from the xqled repository to that path before installing the signed APKs.
+
 Each build fetches the source of the latest stable release from [Deci8BelioS/xqled](https://github.com/Deci8BelioS/xqled) and compiles both packages against this OpenWrt tree. Until the first stable release is published, the build uses a pinned standalone commit. Actions includes the selected release and exact Git commit in `xqled-source.txt`. Updates in the standalone repository do not change the kernel cache key.
 
 The image includes xqled, its LuCI page under System → Internet LED, and Spanish and Russian translations. The English catalog is kept alongside the translations. LuCI displays the English source strings when English is selected. Russian can be selected in LuCI. The Russian catalog in this image covers xqled. The monitor is enabled on new configurations. It uses the blue and amber Internet LEDs to indicate connectivity, and leaves the power LED alone. ICMP probes measure reachability to their configured targets.
