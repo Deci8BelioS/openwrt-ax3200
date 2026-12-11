@@ -16,6 +16,8 @@ The uHTTPd backports fix self-signed certificate IDs and use P-384 for newly gen
 
 Dropbear tracks the official 25.12 update to 2026.95, including the root authentication fixes. The https-dns-proxy reload backport removes stale proxy entries from the selected dnsmasq instances and preserves entries recorded in the user backup.
 
+Mbed TLS is updated to 3.6.8. The sysupgrade backport keeps edited APK configuration files in backups made with the overlay option. Hostapd retains the fork's Wi-Fi changes and backports the upstream ucode and ubus fixes from 25.12. Its package release is bumped to r10 to identify the resulting build.
+
 ## Build performance
 
 The manual workflow installs host dependencies before calculating a fingerprint of the runner OS/image, architecture, workspace path and installed package versions. The host tools and cross-toolchain build/staging directories are cached with an exact key including the build configuration and source trees; no partial match is restored. The optional use_build_cache input disables this cache for a cold comparison. The compiler cache is capped at 3 GB to reduce contention with the larger cache. Downloads and ccache remain separate. GitHub cache eviction and host image changes can cause misses. OpenWrt's native make dependency checks still run, and the cache may not eliminate all recompilation. No kernel, package or optimization selection is changed. The build script records timings for feeds, configuration, downloads, tools, toolchain, firmware and validation in logs and the Actions summary. Compare a cold run with a subsequent exact-hit run before claiming any savings; cache transfers may offset savings. See the measured first and second build timings below; an exact-hit v2 cache run is still pending.
