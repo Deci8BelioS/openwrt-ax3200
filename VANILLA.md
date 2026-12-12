@@ -20,9 +20,22 @@ Mbed TLS is updated to 3.6.8. The sysupgrade backport keeps edited APK configura
 
 ## Build performance
 
-The manual workflow installs host dependencies before calculating a fingerprint of the runner OS/image, architecture, workspace path and installed package versions. The host tools and cross-toolchain build/staging directories are cached with an exact key including the build configuration and source trees; no partial match is restored. The optional use_build_cache input disables this cache for a cold comparison. The compiler cache is capped at 3 GB to reduce contention with the larger cache. Downloads and ccache remain separate. GitHub cache eviction and host image changes can cause misses. OpenWrt's native make dependency checks still run, and the cache may not eliminate all recompilation. No kernel, package or optimization selection is changed. The build script records timings for feeds, configuration, downloads, tools, toolchain, firmware and validation in logs and the Actions summary. Compare a cold run with a subsequent exact-hit run before claiming any savings; cache transfers may offset savings. See the measured first and second build timings below; an exact-hit v2 cache run is still pending.
+The workflow caches host tools, the cross-toolchain and the prepared MT7622
+kernel tree separately. All three keys include the runner fingerprint.
+Toolchain inputs also include the host tools key, and kernel inputs include
+the toolchain key. The kernel key also includes the target sources, tracked
+package definitions and non-LuCI feed inputs.
 
-With `use_build_cache` enabled, Actions also restores the prepared MT7622 Linux tree and its compiled objects. The kernel cache requires an exact match for the runner, checkout path, toolchain inputs, configuration seed, feed pins and tracked kernel build sources. Runtime-only xqled edits can reuse it. OpenWrt still runs Kbuild, assembles the image and compares the kernel configuration against the official SDK. The first successful run creates the cache. Compare the next exact-hit run's restore time and firmware build time before claiming a saving.
+Moving the LuCI feed pin or changing a patch under `feeds-patches/luci/`
+keeps those three keys unchanged. OpenWrt still runs its dependency checks
+and assembles and validates the firmware. Package builds continue to use
+`ccache` without a separate package build tree cache. The build summary
+reports an exact hit for each cache and the phase timings.
+
+The first run with the split keys populates `vanilla-tools-v1-`,
+`vanilla-toolchain-v1-` and `vanilla-kernel-v2-`. Entries under
+`vanilla-build-v2-` and `vanilla-kernel-v1-` are obsolete for this workflow.
+The downloads, compiler cache and official SDK cache use their existing keys.
 
 ## Wi-Fi and retained configuration
 

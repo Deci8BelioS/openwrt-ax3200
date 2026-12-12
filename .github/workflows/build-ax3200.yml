@@ -132,53 +132,57 @@ jobs:
           echo "hash=$(sha256sum host-fingerprint.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           rm host-fingerprint.txt
 
-      - name: Fingerprint tracked build sources
-        id: sources
-        env:
-          HOST_HASH: ${{ steps.host.outputs.hash }}
-        run: |
-          paths=(ax3200.config feeds.conf.default feeds-patches tools toolchain include config target scripts package rules.mk Makefile Config.in build.sh)
-          # Only tracked blobs and their modes, not generated pyc files or timestamps.
-          hash=$(git ls-tree -r HEAD -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
-          echo "hash=$hash" >> "$GITHUB_OUTPUT"
-          # One-time migration: the r1 cache is safe to try only with identical
-          # tracked build inputs and the exact original host fingerprint.
-          legacy=""
-          if [ "$HOST_HASH" = "02fec2693b41e51c74f6826a4869dc791c84116399df82f0887208543bf402e9" ] && \
-             git cat-file -e e6ae2f8ef19de32cb90cd46c72d0cbabbe7d697f^{commit}; then
-            original=$(git ls-tree -r e6ae2f8ef19de32cb90cd46c72d0cbabbe7d697f -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
-            if [ "$hash" = "$original" ]; then
-              legacy="vanilla-build-v1-$HOST_HASH-6eda5362ffb248a606742446c4ce138165215768b2bbfba8e9b1bb212a45140a"
-            fi
-          fi
-          echo "legacy=$legacy" >> "$GITHUB_OUTPUT"
-          echo "Tracked build-source fingerprint: $hash"
-
-      # Exact-match only, except a verified source/host-identical r1 migration.
-      - name: Restore host tools and cross toolchain
+      - name: Fingerprint tools, toolchain and kernel inputs
         if: inputs.use_build_cache
-        id: build-cache
+        id: cache-inputs
+        run: |
+          tracked() {
+            git ls-files --stage -z -- "$@"
+          }
+          digest() {
+            sha256sum | cut -d' ' -f1
+          }
+
+          common=(ax3200.config config include scripts rules.mk Makefile Config.in build.sh)
+          tools=$(tracked "${common[@]}" tools | digest)
+          toolchain=$({
+            printf '%s\0' "$tools"
+            tracked toolchain
+          } | digest)
+          # Keep the other feeds and package definitions in the kernel key for
+          # their Kconfig effects. LuCI feed changes are userspace-only.
+          kernel=$({
+            printf '%s\0' "$toolchain"
+            tracked target package feeds-patches ':(exclude)feeds-patches/luci/**' \
+              vermagic_update.sh 'vermagic-mediatek-mt7622-*.list' \
+              .github/workflows/build-ax3200.yml
+            git show HEAD:feeds.conf.default | awk '$2 != "luci"'
+          } | digest)
+
+          for name in tools toolchain kernel; do
+            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_OUTPUT"
+            printf '%s input fingerprint: %s\n' "$name" "${!name}"
+          done
+
+      - name: Restore host tools
+        if: inputs.use_build_cache
+        id: tools-cache
         uses: actions/cache@v6
         with:
           path: |
             staging_dir/host
-            staging_dir/toolchain-*
             build_dir/host
-            build_dir/toolchain-*
-          key: vanilla-build-v2-${{ steps.host.outputs.hash }}-${{ steps.sources.outputs.hash }}
-          restore-keys: ${{ steps.sources.outputs.legacy }}
+          key: vanilla-tools-v1-${{ steps.host.outputs.hash }}-${{ steps.cache-inputs.outputs.tools }}
 
-      - name: Fingerprint kernel build inputs
+      - name: Restore cross toolchain
         if: inputs.use_build_cache
-        id: kernel-sources
-        run: |
-          paths=(ax3200.config config include target scripts tools toolchain package
-                 feeds.conf.default feeds-patches rules.mk Makefile Config.in build.sh
-                 vermagic_update.sh 'vermagic-mediatek-mt7622-*.list'
-                 .github/workflows/build-ax3200.yml)
-          hash=$(git ls-files --stage -z -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
-          echo "hash=$hash" >> "$GITHUB_OUTPUT"
-          echo "Kernel-source fingerprint: $hash"
+        id: toolchain-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            staging_dir/toolchain-*
+            build_dir/toolchain-*
+          key: vanilla-toolchain-v1-${{ steps.host.outputs.hash }}-${{ steps.cache-inputs.outputs.toolchain }}
 
       - name: Restore prepared kernel and compiled objects
         if: inputs.use_build_cache
@@ -186,7 +190,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build_dir/target-*/linux-mediatek_mt7622/linux-*
-          key: vanilla-kernel-v1-${{ steps.host.outputs.hash }}-${{ steps.kernel-sources.outputs.hash }}
+          key: vanilla-kernel-v2-${{ steps.host.outputs.hash }}-${{ steps.cache-inputs.outputs.kernel }}
 
       # The compiler cache of the previous run: later builds only recompile what changed. The host
       # compiler differs between runner images, so each image has its own cache.
@@ -206,14 +210,16 @@ jobs:
           CCACHE_MAXSIZE: 3G
         run: |
           {
+            echo "Exact host tools cache hit: ${{ steps.tools-cache.outputs.cache-hit || 'false' }}"
+            echo "Exact cross toolchain cache hit: ${{ steps.toolchain-cache.outputs.cache-hit || 'false' }}"
             echo "Exact kernel cache hit: ${{ steps.kernel-cache.outputs.cache-hit || 'false' }}"
             echo
             echo '### Build timings'
             echo '| Phase | Duration |'
             echo '|---|---:|'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "Exact v2 build cache hit: ${{ steps.build-cache.outputs.cache-hit || 'false' }}"
-          echo "Matched build cache key: ${{ steps.build-cache.outputs.cache-matched-key }}"
+          echo "Exact host tools cache hit: ${{ steps.tools-cache.outputs.cache-hit || 'false' }}"
+          echo "Exact cross toolchain cache hit: ${{ steps.toolchain-cache.outputs.cache-hit || 'false' }}"
           echo "Exact kernel cache hit: ${{ steps.kernel-cache.outputs.cache-hit || 'false' }}"
           ./build.sh --ccache 2>&1 | tee build.log
 
