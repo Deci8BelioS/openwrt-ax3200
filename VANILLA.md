@@ -39,6 +39,12 @@ The downloads, compiler cache and official SDK cache use their existing keys.
 
 ## Wi-Fi and retained configuration
 
+The AX3200/AX6S image uses the December 2024 MT7915 ROM patch, WM and WA
+blobs from the [SmartRG Wi-Fi feed](https://github.com/cmonroe/feed-wifi-master/commit/22d14d33cd1539c2e263b7313b1fd4a8b689d142).
+The build verifies a separate SHA-256 for each blob and installs them through
+`kmod-mt7915-firmware`. The update applies to the 5 GHz MT7915 radio.
+The original factory calibration remains in use.
+
 Fresh installs and factory resets only: the original 2.4 GHz HT20/channel 1 and 5 GHz HE80/channel 36 presets, Spain (ES), WPA2 and mixed WPA2/WPA3 are retained. The first boot generates a shared 24-character hexadecimal password (96 random bits from the initialized kernel RNG). No password is embedded in the image. Connect via Ethernet and retrieve it from LuCI or `uci get wireless.default_radio0.key`. Change it as desired. If generation fails, the AP is not enabled. Radios not detected at first boot may need manual setup.
 
 Preinit checks for the sysupgrade configuration archive and existing wireless/ax3200 configuration before restore and wifi generation. Only a fresh-config marker permits 77_wireless and the custom UCI defaults to run. A sysupgrade preserving settings, including from official OpenWrt, skips these defaults; even intentionally open/disabled APs are retained. Existing configurations retain their firewall, DNS, channels and other UCI settings. The existing theme registration service may register available themes and fall back only when the selected theme is missing. New standalone services may use their shipped defaults if no prior config exists. The retained, customized Wi-Fi configuration was observed on the second build; clean-install password generation and deliberately open/disabled AP migration still need separate device tests. Do not flash without a backup and explicit approval.
