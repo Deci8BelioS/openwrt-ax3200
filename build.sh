@@ -25,6 +25,7 @@ cd "$SCRIPT_DIR"
 
 INSTALL_DEPS=0
 DEPS_ONLY=0
+MT76_MODE=
 CCACHE=0
 JOBS="$(nproc)"
 
@@ -38,6 +39,12 @@ for arg in "$@"; do
             INSTALL_DEPS=1
             DEPS_ONLY=1
             ;;
+        --mt76-prepare)
+            MT76_MODE=prepare
+            ;;
+        --mt76-compile)
+            MT76_MODE=compile
+            ;;
         --ccache)
             CCACHE=1
             ;;
@@ -50,6 +57,8 @@ for arg in "$@"; do
             echo "Options:"
             echo "  -i, --install-deps    Install required build dependencies via apt"
             echo "      --deps-only       Install host dependencies and exit"
+            echo "      --mt76-prepare    Validate mt76 patch series only"
+            echo "      --mt76-compile    Validate patches and compile mt76"
             echo "      --ccache          Keep a compiler cache in .ccache, so that later builds only recompile what changed"
             echo "  -j<N>                 Number of parallel compilation jobs (default: $(nproc))"
             echo "  -h, --help            Show this help message"
@@ -220,6 +229,22 @@ for pkg in xqled luci-app-xqled luci-i18n-xqled-es luci-i18n-xqled-ru; do
 done
 success "Configuration applied successfully."
 phase_done "Configuration"
+
+# Independent driver validation: use the same feeds and configuration as the firmware.
+if [ -n "$MT76_MODE" ]; then
+    info "Preparing host tools for mt76 validation..."
+    make -j"$JOBS" tools/install V=s
+    make -j1 package/kernel/mt76/prepare V=s
+    success "All mt76 patches applied successfully."
+    if [ "$MT76_MODE" = compile ]; then
+        make -j"$JOBS" toolchain/install V=s
+        make -j"$JOBS" target/linux/compile V=s
+        make -j"$JOBS" package/kernel/mac80211/compile V=s
+        make -j1 package/kernel/mt76/compile V=s
+        success "mt76 compilation completed successfully."
+    fi
+    exit 0
+fi
 
 # 4. Synchronize kernel vermagic with official OpenWrt repository.
 # Without a valid vermagic list the firmware silently gets its own vermagic and

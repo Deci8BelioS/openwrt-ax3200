@@ -1,0 +1,45 @@
+name: Validate mt76
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Validation scope
+        type: choice
+        options:
+          - prepare
+          - compile
+        default: prepare
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h
+      - name: Install host dependencies
+        run: bash build.sh --deps-only
+      - name: Validate mt76
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            prepare|compile) ;;
+            *) exit 1 ;;
+          esac
+          bash build.sh "--mt76-$MODE" 2>&1 | tee mt76-validation.log
+      - name: Upload validation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt76-validation-log
+          path: mt76-validation.log
+          if-no-files-found: ignore
