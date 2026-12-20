@@ -96,7 +96,6 @@ index 4bd3f7e..92613cc 100644
  PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
  PKG_LICENSE:=BSD-3-Clause
 diff --git a/utils/nano/Makefile b/utils/nano/Makefile
-index a937948..35f2cf6 100644
 --- a/utils/nano/Makefile
 +++ b/utils/nano/Makefile
 @@ -8,12 +8,12 @@
@@ -104,13 +103,13 @@ index a937948..35f2cf6 100644
  
  PKG_NAME:=nano
 -PKG_VERSION:=9.2
-+PKG_VERSION:=9.3
++PKG_VERSION:=9.4
  PKG_RELEASE:=1
  
  PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
  PKG_SOURCE_URL:=@GNU/nano
 -PKG_HASH:=05ecb99247b782e8a5b3a25ed4101dd034b0236902f7449bc9795b717642f7e9
-+PKG_HASH:=a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d
++PKG_HASH:=f3b688f50d7458cd6cfcea1200a8dad7405fe92da7036200eb7ecf42480c99be
  
  PKG_LICENSE:=GPL-3.0-or-later
  PKG_LICENSE_FILES:=COPYING

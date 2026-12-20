@@ -1,0 +1,25 @@
+diff --git a/net/bind/Makefile b/net/bind/Makefile
+--- a/net/bind/Makefile
++++ b/net/bind/Makefile
+@@ -10,19 +10,19 @@
+ 
+ PKG_NAME:=bind
+-PKG_VERSION:=9.20.29
++PKG_VERSION:=9.20.31
+ PKG_RELEASE:=1
+ USERID:=bind=57:bind=57
+ 
+ PKG_MAINTAINER:=Noah Meyerhans <frodo@morgul.net>
+ PKG_LICENSE:=MPL-2.0
+ PKG_LICENSE_FILES:=LICENSE
+ PKG_CPE_ID:=cpe:/a:isc:bind
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
+ PKG_SOURCE_URL:= \
+ 	https://www.mirrorservice.org/sites/ftp.isc.org/isc/bind9/$(PKG_VERSION) \
+ 	https://ftp.isc.org/isc/bind9/$(PKG_VERSION)
+-PKG_HASH:=587029508b3b1b43229fae416c97e5543aba45809cefaca98a5004a02a5736c1
++PKG_HASH:=9bfecd503ec79209d321053689c794da9f8dba993a24e9cd6bd7aa87cdf4122f
+ 
+ PKG_INSTALL:=1
+ PKG_BUILD_FLAGS:=no-mips16
