@@ -24,7 +24,7 @@ diff --git a/mt7915/main.c b/mt7915/main.c
 index 28fd2ddd..d06a6929 100644
 --- a/mt7915/main.c
 +++ b/mt7915/main.c
-@@ -878,10 +878,20 @@ void mt7915_mac_sta_remove(struct mt76_dev *mdev, struct ieee80211_vif *vif,
+@@ -963,13 +963,23 @@ void mt7915_mac_sta_remove(struct mt76_dev *mdev, struct ieee80211_vif *vif,
  {
  	struct mt7915_dev *dev = container_of(mdev, struct mt7915_dev, mt76);
  	struct mt7915_sta *msta = (struct mt7915_sta *)sta->drv_priv;
@@ -32,6 +32,9 @@ index 28fd2ddd..d06a6929 100644
  
  	mt7915_mac_wtbl_update(dev, msta->wcid.idx,
  			       MT_WTBL_UPDATE_ADM_COUNT_CLEAR);
+ 
+ 	if (msta->conn_state == CONN_STATE_CONNECT)
+ 		mt7915_rx_restore_other_sta(dev, msta);
  
 +	/* the firmware can still hold an agreement whose delete failed, so
 +	 * its table entry stays counted
