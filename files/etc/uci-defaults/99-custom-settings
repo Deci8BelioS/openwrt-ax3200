@@ -7,7 +7,8 @@
 # configuration: a marker is stored in /etc/config/ax3200, which sysupgrade
 # keeps together with the rest of /etc/config. This way user changes, e.g.
 # disabling flow offloading in favour of SQM, survive firmware upgrades.
-# Only the release name runs on every flash; packet steering has its own marker.
+# The release name and root SSH key permissions are handled on every flash;
+# packet steering has its own marker.
 #
 # Wi-Fi radio defaults are set by /etc/uci-defaults/77_wireless. The list of LuCI themes is
 # brought in line with the installed ones on every boot by /etc/init.d/luci-themes.
@@ -23,6 +24,12 @@ theme_ok() {
 . /etc/ax3200_release 2>/dev/null
 if [ -n "${RELEASE:-}" ] && ! grep -q "^OPENWRT_RELEASE=.* ${RELEASE#v*-}\"$" /usr/lib/os-release; then
 	sed -i "s/^OPENWRT_RELEASE=\"\(.*\)\"$/OPENWRT_RELEASE=\"\1 ${RELEASE#v*-}\"/" /usr/lib/os-release
+fi
+
+# Dropbear rejects root key login if authorized_keys is group/world writable.
+# Run before the fresh-config guard so retained configurations are protected too.
+if [ -f /etc/dropbear/authorized_keys ]; then
+	chmod go-w /etc/dropbear/authorized_keys
 fi
 
 # Do not migrate or replace user settings on a retained/restored configuration.
