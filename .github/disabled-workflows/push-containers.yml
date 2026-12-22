@@ -10,6 +10,7 @@ on:
       - 'toolchain/**'
     branches-ignore:
       - master
+      - vanilla
 
 permissions:
   contents: read

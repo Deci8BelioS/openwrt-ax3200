@@ -19,6 +19,7 @@ on:
       - 'toolchain/**'
     branches-ignore:
       - master
+      - vanilla
   workflow_dispatch:
 
 permissions:

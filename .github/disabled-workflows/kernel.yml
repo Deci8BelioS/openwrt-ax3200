@@ -19,6 +19,7 @@ on:
       - 'target/linux/**'
     branches-ignore:
       - master
+      - vanilla
   workflow_dispatch:
 
 permissions:
