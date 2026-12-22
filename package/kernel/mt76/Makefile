@@ -33,6 +33,37 @@ include $(INCLUDE_DIR)/kernel.mk
 include $(INCLUDE_DIR)/package.mk
 include $(INCLUDE_DIR)/cmake.mk
 
+# The AX3200 and AX6S share this device profile and use the MT7915 for 5 GHz.
+ifeq ($(CONFIG_TARGET_mediatek_mt7622_DEVICE_xiaomi_redmi-router-ax6s),y)
+MT7915_AX3200_FW_URL:=https://raw.githubusercontent.com/cmonroe/feed-wifi-master/22d14d33cd1539c2e263b7313b1fd4a8b689d142/mt76/files/firmware
+MT7915_AX3200_FW_PREFIX:=mt7915-ax3200-20241219
+MT7915_AX3200_FW_FILES:=mt7915_rom_patch.bin mt7915_wa.bin mt7915_wm.bin
+
+define Download/mt7915_rom_patch.bin
+  URL:=$(MT7915_AX3200_FW_URL)
+  URL_FILE:=mt7915_rom_patch.bin
+  FILE:=$(MT7915_AX3200_FW_PREFIX)-mt7915_rom_patch.bin
+  HASH:=547f16fccde66286f87bc0e0a845fbac0f695b932ab473fc4502bd78ae2ef77d
+endef
+$(eval $(call Download,mt7915_rom_patch.bin))
+
+define Download/mt7915_wa.bin
+  URL:=$(MT7915_AX3200_FW_URL)
+  URL_FILE:=mt7915_wa.bin
+  FILE:=$(MT7915_AX3200_FW_PREFIX)-mt7915_wa.bin
+  HASH:=628d809dc154e794c2ca32b41594589ebecd2f5965cab06fd1255305f4963c7f
+endef
+$(eval $(call Download,mt7915_wa.bin))
+
+define Download/mt7915_wm.bin
+  URL:=$(MT7915_AX3200_FW_URL)
+  URL_FILE:=mt7915_wm.bin
+  FILE:=$(MT7915_AX3200_FW_PREFIX)-mt7915_wm.bin
+  HASH:=b7f1b020cdf673ffb303197cf15ed45dccd569ea4412f3f280403a0bf6517227
+endef
+$(eval $(call Download,mt7915_wm.bin))
+endif
+
 CMAKE_SOURCE_DIR:=$(PKG_BUILD_DIR)/tools
 CMAKE_BINARY_DIR:=$(PKG_BUILD_DIR)/tools
 
@@ -229,6 +260,7 @@ endef
 define KernelPackage/mt7915-firmware
   $(KernelPackage/mt76-default)
   TITLE:=MediaTek MT7915 firmware
+  $(if $(MT7915_AX3200_FW_FILES),VERSION:=$(LINUX_VERSION)$(if $(PKG_VERSION),.$(PKG_VERSION))-r8)
   DEPENDS+=+kmod-mt7915e
 endef
 
@@ -606,6 +638,12 @@ define KernelPackage/mt7663-firmware-sta/install
 		$(1)/lib/firmware/mediatek
 endef
 
+ifeq ($(CONFIG_TARGET_mediatek_mt7622_DEVICE_xiaomi_redmi-router-ax6s),y)
+define KernelPackage/mt7915-firmware/install
+	$(INSTALL_DIR) $(1)/lib/firmware/mediatek
+	$(foreach blob,$(MT7915_AX3200_FW_FILES),$(INSTALL_DATA) $(DL_DIR)/$(MT7915_AX3200_FW_PREFIX)-$(blob) $(1)/lib/firmware/mediatek/$(blob) || exit 1;)
+endef
+else
 define KernelPackage/mt7915-firmware/install
 	$(INSTALL_DIR) $(1)/lib/firmware/mediatek
 	cp \
@@ -614,6 +652,7 @@ define KernelPackage/mt7915-firmware/install
 		$(PKG_BUILD_DIR)/firmware/mt7915_rom_patch.bin \
 		$(1)/lib/firmware/mediatek
 endef
+endif
 
 define KernelPackage/mt7916-firmware/install
 	$(INSTALL_DIR) $(1)/lib/firmware/mediatek
