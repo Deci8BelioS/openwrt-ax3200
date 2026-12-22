@@ -1,42 +1,21 @@
-# Build the Xiaomi AX3200 / Redmi AX6S firmware with build.sh and publish it as a
-# GitHub release. Run it manually: Actions -> "Build AX3200 firmware" -> Run workflow.
-name: Build AX3200 firmware
+# Manual Vanilla firmware build. Artifacts first; release publication is opt-in.
+name: Build AX3200 Vanilla firmware
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (empty: v<OpenWrt version>-ax3200-r<next number>)'
+        description: 'Release tag (empty: use workflow run number or next unused release number)'
         required: false
         default: ''
-      prerelease:
-        description: 'Publish as a pre-release'
+      publish_release:
+        description: 'Publish a GitHub pre-release instead of artifacts only'
         type: boolean
         default: false
-      upgrade:
-        description: 'Update from LuCI (System -> AX3200 / AX6S build updates): auto; reset (only without keeping the settings); manual (no update button)'
-        type: choice
-        options:
-          - auto
-          - reset
-          - manual
-        default: auto
-      upgrade_note_en:
-        description: 'For reset/manual: why, in English (shown on the router)'
-        required: false
-        default: ''
-      upgrade_note_ru:
-        description: 'For reset/manual: why, in Russian (shown on the router)'
-        required: false
-        default: ''
-      upgrade_url:
-        description: 'For reset/manual: link to the instructions (optional)'
-        required: false
-        default: ''
-      rollback_min:
-        description: 'Lowest release tag the update page may roll back to (rollback_min in release.json; empty: none)'
-        required: false
-        default: 'v25.12.6-ax3200-r15'
+      use_build_cache:
+        description: 'Reuse exact-match host tools, cross-toolchain and kernel caches'
+        type: boolean
+        default: true
       runner:
         description: 'Runner image'
         type: choice
@@ -52,7 +31,7 @@ permissions:
   attestations: write
 
 concurrency:
-  group: build-ax3200
+  group: build-ax3200-vanilla
   cancel-in-progress: false
 
 defaults:
@@ -61,7 +40,8 @@ defaults:
 
 jobs:
   build:
-    name: Build and release
+    name: Build and validate
+    if: github.ref == 'refs/heads/vanilla'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 345
     env:
@@ -92,32 +72,40 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Before the build: the image records its release for the update check on the router
+      - name: Static preflight
+        run: |
+          bash -n build.sh
+          sh -n package/base-files/files/lib/preinit/80_mount_root
+          sh -n package/base-files/files/etc/uci-defaults/77_wireless
+          sh -n files/etc/uci-defaults/99-custom-settings
+          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/vanilla-pycache" python3 -m py_compile scripts/check-vanilla-manifest.py
+          python3 scripts/test-vanilla-wireless.py
+          sh -n hook_prepare_rootfs.sh
+          bash -n vanilla/sync-xqled.sh
+          python3 vanilla/test-validation.py
+          grep -qx 'CONFIG_ALL_KMODS=y' ax3200.config
+          grep -qx '# CONFIG_KERNEL_KALLSYMS is not set' ax3200.config
+
       - name: Choose release tag
         id: tag
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
-          UPGRADE: ${{ inputs.upgrade }}
-          NOTE_EN: ${{ inputs.upgrade_note_en }}
-          NOTE_RU: ${{ inputs.upgrade_note_ru }}
         run: |
           ver=$(grep -oP '(?<=,\$\(VERSION_NUMBER\),)[^)]*' include/version.mk)
           if [ -n "$INPUT_TAG" ]; then
             tag=$INPUT_TAG
           else
-            last=$(git tag -l "v${ver}-ax3200-r*" | sed -n "s/^v${ver}-ax3200-r\([0-9][0-9]*\)$/\1/p" | sort -n | tail -1)
-            tag="v${ver}-ax3200-r$(( ${last:-0} + 1 ))"
+            last=$(git tag -l "v${ver}-ax3200-vanilla-r*" | sed -n "s/^v${ver}-ax3200-vanilla-r\([0-9][0-9]*\)$/\1/p" | sort -n | tail -1)
+            next=$(( ${last:-0} + 1 ))
+            if [ "$GITHUB_RUN_NUMBER" -gt "$next" ]; then next="$GITHUB_RUN_NUMBER"; fi
+            tag="v${ver}-ax3200-vanilla-r$next"
           fi
-          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ax3200-r[0-9]+$ ]]; then
-            echo "::error::Tag $tag does not look like v<OpenWrt version>-ax3200-r<number>, which the update check on the router expects"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ax3200-vanilla-r[0-9]+$ ]]; then
+            echo "::error::Invalid Vanilla release tag: $tag"
             exit 1
           fi
-          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
-            echo "::error::Tag $tag already exists"
-            exit 1
-          fi
-          if [ "$UPGRADE" != auto ] && { [ -z "${NOTE_EN// }" ] || [ -z "${NOTE_RU// }" ]; }; then
-            echo "::error::upgrade=$UPGRADE needs both notes (upgrade_note_en, upgrade_note_ru)"
+          if [[ "$tag" != "v${ver}-ax3200-vanilla-r"* ]] || git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::Tag exists or does not match the OpenWrt version"
             exit 1
           fi
           echo "ver=$ver" >> "$GITHUB_OUTPUT"
@@ -130,178 +118,244 @@ jobs:
           key: dl-${{ hashFiles('feeds.conf.default', 'include/kernel-*', 'target/linux/generic/kernel-*') }}-${{ github.run_id }}
           restore-keys: dl-
 
+      - name: Install host dependencies
+        run: ./build.sh --deps-only
+
+      - name: Fingerprint build environment
+        id: host
+        run: |
+          {
+            printf '%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "$GITHUB_WORKSPACE"
+            cat /etc/os-release
+            dpkg-query -W -f='${Package} ${Version}\n' | LC_ALL=C sort
+          } > host-fingerprint.txt
+          echo "hash=$(sha256sum host-fingerprint.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          rm host-fingerprint.txt
+
+      - name: Fingerprint tools, toolchain and kernel inputs
+        if: inputs.use_build_cache
+        id: cache-inputs
+        run: |
+          tracked() {
+            git ls-files --stage -z -- "$@"
+          }
+          digest() {
+            sha256sum | cut -d' ' -f1
+          }
+
+          common=(ax3200.config config include scripts rules.mk Makefile Config.in build.sh)
+          tools=$(tracked "${common[@]}" tools | digest)
+          toolchain=$({
+            printf '%s\0' "$tools"
+            tracked toolchain
+          } | digest)
+          # Keep the other feeds and package definitions in the kernel key for
+          # their Kconfig effects. LuCI feed changes are userspace-only.
+          kernel=$({
+            printf '%s\0' "$toolchain"
+            tracked target package feeds-patches ':(exclude)feeds-patches/luci/**' \
+              vermagic_update.sh 'vermagic-mediatek-mt7622-*.list' \
+              .github/workflows/build-ax3200.yml
+            git show HEAD:feeds.conf.default | awk '$2 != "luci"'
+          } | digest)
+
+          for name in tools toolchain kernel; do
+            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_OUTPUT"
+            printf '%s input fingerprint: %s\n' "$name" "${!name}"
+          done
+
+      - name: Restore host tools
+        if: inputs.use_build_cache
+        id: tools-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            staging_dir/host
+            build_dir/host
+          key: vanilla-tools-v1-${{ steps.host.outputs.hash }}-${{ steps.cache-inputs.outputs.tools }}
+
+      - name: Restore cross toolchain
+        if: inputs.use_build_cache
+        id: toolchain-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            staging_dir/toolchain-*
+            build_dir/toolchain-*
+          key: vanilla-toolchain-v1-${{ steps.host.outputs.hash }}-${{ steps.cache-inputs.outputs.toolchain }}
+
+      - name: Restore prepared kernel and compiled objects
+        if: inputs.use_build_cache
+        id: kernel-cache
+        uses: actions/cache@v6
+        with:
+          path: build_dir/target-*/linux-mediatek_mt7622/linux-*
+          key: vanilla-kernel-v2-${{ steps.host.outputs.hash }}-${{ steps.cache-inputs.outputs.kernel }}
+
       # The compiler cache of the previous run: later builds only recompile what changed. The host
       # compiler differs between runner images, so each image has its own cache.
       - name: Restore compiler cache
         uses: actions/cache@v6
         with:
           path: .ccache
-          key: ccache-${{ inputs.runner }}-${{ github.run_id }}
-          restore-keys: ccache-${{ inputs.runner }}-
+          key: ccache-vanilla-${{ inputs.runner }}-${{ github.run_id }}
+          restore-keys: ccache-vanilla-${{ inputs.runner }}-
 
       - name: Build firmware
         env:
           AX3200_RELEASE: ${{ steps.tag.outputs.tag }}
           AX3200_REPO: ${{ github.repository }}
+          AX3200_KERNEL_CACHE: ${{ inputs.use_build_cache && '1' || '0' }}
           # OpenWrt keeps the cache uncompressed; the Actions cache compresses it
-          CCACHE_MAXSIZE: 5G
-        run: ./build.sh --install-deps --ccache 2>&1 | tee build.log
+          CCACHE_MAXSIZE: 3G
+        run: |
+          {
+            echo "Exact host tools cache hit: ${{ steps.tools-cache.outputs.cache-hit || 'false' }}"
+            echo "Exact cross toolchain cache hit: ${{ steps.toolchain-cache.outputs.cache-hit || 'false' }}"
+            echo "Exact kernel cache hit: ${{ steps.kernel-cache.outputs.cache-hit || 'false' }}"
+            echo
+            echo '### Build timings'
+            echo '| Phase | Duration |'
+            echo '|---|---:|'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Exact host tools cache hit: ${{ steps.tools-cache.outputs.cache-hit || 'false' }}"
+          echo "Exact cross toolchain cache hit: ${{ steps.toolchain-cache.outputs.cache-hit || 'false' }}"
+          echo "Exact kernel cache hit: ${{ steps.kernel-cache.outputs.cache-hit || 'false' }}"
+          ./build.sh --ccache 2>&1 | tee build.log
+
+      - name: Prepare and validate artifacts
+        id: prepare
+        env:
+          ver: ${{ steps.tag.outputs.ver }}
+        run: |
+          mkdir -p release
+          find "$TARGET_DIR" -maxdepth 1 -type f -exec cp {} release/ \;
+          (cd release && sha256sum -c --quiet sha256sums)
+          cp .xqled-source release/xqled-source.txt
+          prefix=openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s
+          test -s "release/$prefix-squashfs-sysupgrade.itb"
+          test -s "release/$prefix-factory.bin"
+          test -s "release/$prefix.manifest"
+          python3 vanilla/protect-packages.py --manifest "release/$prefix.manifest" --report release/protected-packages.txt
+
+      - name: Resolve official reference checksums
+        id: reference
+        env:
+          ver: ${{ steps.tag.outputs.ver }}
+        run: |
+          base="https://downloads.openwrt.org/releases/$ver/targets/mediatek/mt7622"
+          official="openwrt-$ver-mediatek-mt7622.manifest"
+          curl --fail --location --silent --show-error --retry 2 --max-time 120 "$base/sha256sums" -o official.sha256sums
+          sdk=$(awk '$2 ~ /openwrt-sdk-.*-mediatek-mt7622_.*\.Linux-x86_64\.tar\.zst$/ {sub(/^\*/, "", $2); print $2}' official.sha256sums)
+          test "$(printf '%s\n' "$sdk" | wc -l)" -eq 1
+          test -n "$sdk"
+          sdk_hash=$(awk -v file="$sdk" '{name=$2; sub(/^\*/, "", name); if (name == file) print $1}' official.sha256sums)
+          [[ "$sdk_hash" =~ ^[0-9a-f]{64}$ ]]
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "manifest=$official" >> "$GITHUB_OUTPUT"
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+          echo "sdk_hash=$sdk_hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore official SDK archive
+        id: sdk-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: official-sdk.tar.zst
+          key: vanilla-official-sdk-${{ steps.reference.outputs.sdk_hash }}
+
+      - name: Verify or download official reference
+        env:
+          base: ${{ steps.reference.outputs.base }}
+          sdk: ${{ steps.reference.outputs.sdk }}
+          sdk_hash: ${{ steps.reference.outputs.sdk_hash }}
+          official: ${{ steps.reference.outputs.manifest }}
+        run: |
+          curl --fail --location --silent --show-error --retry 2 --max-time 120 "$base/$official" -o "$official"
+          awk -v file="$official" '{name=$2; sub(/^\*/, "", name); if (name == file) print $1 "  " name}' official.sha256sums > official-file.sha256
+          test "$(wc -l < official-file.sha256)" -eq 1
+          sha256sum -c official-file.sha256
+          if ! printf '%s  %s\n' "$sdk_hash" official-sdk.tar.zst | sha256sum -c -; then
+            rm -f official-sdk.tar.zst
+            curl --fail --location --silent --show-error --retry 2 --max-time 1800 "$base/$sdk" -o official-sdk.tar.zst
+          fi
+          printf '%s  %s\n' "$sdk_hash" official-sdk.tar.zst | sha256sum -c -
+
+      - name: Save verified official SDK archive
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: official-sdk.tar.zst
+          key: vanilla-official-sdk-${{ steps.reference.outputs.sdk_hash }}
+
+      - name: Compare with official target manifest and SDK kernel configuration
+        env:
+          official: ${{ steps.reference.outputs.manifest }}
+        run: |
+          prefix="openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s"
+          cp "$official" release/official-target.manifest
+          awk -F ' - ' '{print $1}' "$official" | LC_ALL=C sort -u > official.names
+          awk -F ' - ' '{print $1}' "release/$prefix.manifest" | LC_ALL=C sort -u > vanilla.names
+          {
+            echo 'Reference: official mediatek/mt7622 target manifest, not an AX6S-specific image.'
+            echo 'Packages present only in Vanilla:'
+            comm -13 official.names vanilla.names
+            echo
+            echo 'Packages present only in the official target manifest:'
+            comm -23 official.names vanilla.names
+            echo
+            echo 'Version and package differences:'
+            diff -u "$official" "release/$prefix.manifest" || [ "$?" -eq 1 ]
+          } > release/package-comparison.txt
+          cat release/package-comparison.txt
+          mkdir -p official-sdk
+          tar --zstd -xf official-sdk.tar.zst -C official-sdk --wildcards '*/linux-mediatek_mt7622/linux-*/.config'
+          mapfile -t official_configs < <(find official-sdk -type f -path '*/linux-mediatek_mt7622/linux-*/.config')
+          mapfile -t vanilla_configs < <(find build_dir -type f -path '*/linux-mediatek_mt7622/linux-*/.config')
+          test "${#official_configs[@]}" -eq 1
+          test "${#vanilla_configs[@]}" -eq 1
+          cp "${official_configs[0]}" release/kernel-config.official
+          cp "${vanilla_configs[0]}" release/kernel-config.vanilla
+          python3 vanilla/check-kernel-config.py release/kernel-config.official release/kernel-config.vanilla release/kernel-config-comparison.txt
+
+      - name: Upload firmware artifacts
+        if: always() && steps.prepare.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ax3200-vanilla-${{ steps.tag.outputs.tag }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload build log
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: build-log
           path: build.log
+          if-no-files-found: warn
           retention-days: 14
 
-      - name: Build updater package
-        id: updater
-        env:
-          FWUPDATE_SIGN_KEY: ${{ secrets.FWUPDATE_SIGN_KEY }}
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          mkdir -p release
-          .github/scripts/fwupdate-package.sh "$TAG" "release/fwupdate-$TAG.tar.gz" ax3200.config
-
-      - name: Prepare release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ver: ${{ steps.tag.outputs.ver }}
-          tag: ${{ steps.tag.outputs.tag }}
-          UPGRADE: ${{ inputs.upgrade }}
-          NOTE_EN: ${{ inputs.upgrade_note_en }}
-          NOTE_RU: ${{ inputs.upgrade_note_ru }}
-          UPGRADE_URL: ${{ inputs.upgrade_url }}
-          ROLLBACK_MIN: ${{ inputs.rollback_min }}
-          UPDATER: ${{ steps.updater.outputs.package }}
-        run: |
-          # Same files as build.sh leaves in the target directory (without packages/)
-          mkdir -p release
-          find "$TARGET_DIR" -maxdepth 1 -type f -exec cp {} release/ \;
-          (cd release && sha256sum -c --quiet sha256sums)
-
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          prefix=openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s
-          prev=$(git describe --tags --abbrev=0 --match 'v*-ax3200-r*' HEAD 2> /dev/null || true)
-
-          # release.json for the update check on the router; it carries over the releases
-          # listed in the previous one (releases before r10 have none)
-          if [ -n "$prev" ]; then
-            gh release download "$prev" --repo "$GITHUB_REPOSITORY" --pattern release.json --output prev-release.json 2> /dev/null || true
-          fi
-          support_url="$(sed -n 's/^CONFIG_FWUPDATE_SUPPORT_URL="\(.*\)"$/\1/p' ax3200.config)"
-          updater_args=()
-          if [ -n "$UPDATER" ] && [ -f "$UPDATER" ]; then
-            updater_args+=(--updater "$UPDATER")
-          fi
-          rollback_args=()
-          if [ -n "$ROLLBACK_MIN" ]; then
-            rollback_args+=(--min-target "$ROLLBACK_MIN")
-          fi
-          python3 .github/scripts/fwupdate-release-json.py --id ax3200 --tag "$tag" --commit "$GITHUB_SHA" --repo-url "$url" \
-            --image "release/$prefix-squashfs-sysupgrade.itb" --prev-tag "$prev" --prev-json prev-release.json \
-            --upgrade "$UPGRADE" --note-en "$NOTE_EN" --note-ru "$NOTE_RU" --upgrade-url "$UPGRADE_URL" \
-            --support-url "$support_url" "${rollback_args[@]}" "${updater_args[@]}" > release/release.json
-          # GitHub lists the assets below the notes, so the notes start with direct links to
-          # the two images most people need and keep everything else in collapsed sections.
-          link() { echo "[\`…${1#"$prefix"}\`]($url/releases/download/$tag/$1)"; }
-          size() { numfmt --to=iec-i --suffix=B --format='%.1f' "$(stat -c %s "release/$1")" | sed 's/[KMG]iB$/ &/'; }
-          {
-            echo "Optimized OpenWrt **${ver}** for **Xiaomi AX3200 / Redmi AX6S** · [Installation guide]($url/blob/$GITHUB_SHA/README.md#installation) · [Инструкция на русском]($url/blob/$GITHUB_SHA/README.ru.md#установка)"
-            echo
-            echo "### Download"
-            echo
-            echo "| | File | Size |"
-            echo "|---|---|---|"
-            echo "| **First installation** from the stock firmware (XMiR-Patcher) or from OpenWrt ≤ 23.05 | $(link "$prefix-factory.bin") | $(size "$prefix-factory.bin") |"
-            echo "| **Upgrade** from OpenWrt 24.10 / 25.12, keeps the settings | $(link "$prefix-squashfs-sysupgrade.itb") | $(size "$prefix-squashfs-sysupgrade.itb") |"
-            echo
-            echo "<details><summary>Other files</summary>"
-            echo
-            echo "| File | Purpose |"
-            echo "|---|---|"
-            echo "| \`$prefix-ubi-loader.itb\` | Second-stage U-Boot (\`ubi-loader\`); \`sysupgrade\` does not update it |"
-            echo "| \`$prefix-initramfs-recovery.itb\` | Initramfs recovery image (TFTP) |"
-            echo "| \`mt7622-ram-1ddr-bl2.bin\`, \`mt7622-ram-2ddr-bl2.bin\` | BL2 that runs from RAM, for recovery over UART (e.g. \`mtk_uartboot\`) |"
-            echo "| \`$prefix.manifest\` | Installed packages and their versions |"
-            echo "| \`config.buildinfo\`, \`feeds.buildinfo\`, \`version.buildinfo\`, \`profiles.json\` | Build configuration, feed revisions, OpenWrt revision, image metadata |"
-            echo "| \`sha256sums\` | SHA256 of all files |"
-            echo "| \`release.json\` | Release information for the firmware update check on the router (*System → AX3200 / AX6S build updates*) |"
-            if [ -n "$UPDATER" ] && [ -f "$UPDATER" ]; then
-              echo "| \`fwupdate-$tag.tar.gz\` | Signed updater package for the firmware update check on the router |"
-            fi
-            echo
-            echo "</details>"
-            if [ -n "$prev" ]; then
-              echo
-              echo "<details><summary>Changes since $prev</summary>"
-              echo
-              git log --first-parent --format="* %s ([\`%h\`]($url/commit/%H))" "$prev..HEAD"
-              echo
-              echo "</details>"
-            fi
-            echo
-            echo "<details><summary>Build details</summary>"
-            echo
-            echo "* Commit [\`${GITHUB_SHA::10}\`]($url/commit/$GITHUB_SHA), built by [GitHub Actions]($url/actions/runs/$GITHUB_RUN_ID)"
-            echo "* Revision: \`$(cat "$TARGET_DIR/version.buildinfo")\`"
-            echo "* Kernel vermagic (official, compatible with official kmods): \`$(cat vermagic-mediatek-mt7622-"$ver".list)\`"
-            echo
-            echo "</details>"
-            echo
-            echo "<details><summary>SHA256 checksums</summary>"
-            echo
-            echo '```'
-            cat release/sha256sums
-            echo '```'
-            echo
-            echo "</details>"
-            echo
-            echo "<details><summary>Verifying the files</summary>"
-            echo
-            echo "Every file has a signed build provenance attestation that ties it to this workflow run and commit. With the [GitHub CLI](https://cli.github.com/):"
-            echo '```'
-            echo "gh attestation verify $prefix-squashfs-sysupgrade.itb --repo $GITHUB_REPOSITORY"
-            echo '```'
-            echo "The release is immutable: its files and tag cannot be changed after publication. To check the release and a downloaded file against it:"
-            echo '```'
-            echo "gh release verify $tag --repo $GITHUB_REPOSITORY"
-            echo "gh release verify-asset $tag $prefix-squashfs-sysupgrade.itb --repo $GITHUB_REPOSITORY"
-            echo '```'
-            echo
-            echo "</details>"
-          } > release-notes.md
-
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "title=Optimized OpenWrt $ver for Xiaomi AX3200 / Redmi AX6S ($tag)" >> "$GITHUB_OUTPUT"
-
-      # Sigstore-signed SLSA provenance for every published file, recorded in the public
-      # transparency log: gh attestation verify <file> --repo <owner>/<repo>
       - name: Attest build provenance
+        if: inputs.publish_release
         uses: actions/attest@v4
         with:
           subject-path: release/*
 
-      # gh uploads the files to a draft and publishes it afterwards, so this also works
-      # with immutable releases (Settings -> General -> Releases -> Enable release immutability).
-      - name: Publish release
+      - name: Publish experimental pre-release
+        if: inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
-          TITLE: ${{ steps.release.outputs.title }}
-          PRERELEASE: ${{ inputs.prerelease }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VER: ${{ steps.tag.outputs.ver }}
         run: |
-          flags=()
-          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+          printf '%s\n' "Vanilla build of OpenWrt $VER for Xiaomi AX3200 / Redmi AX6S." \
+            "Experimental: package manifest checked, runtime and APK upgrade compatibility not established." \
+            "See VANILLA.md at commit $GITHUB_SHA and package-comparison.txt. Verify flash layout and back up your configuration before installing." > release-notes.md
           gh release create "$TAG" release/* --target "$GITHUB_SHA" \
-            --title "$TITLE" --notes-file release-notes.md "${flags[@]}"
-          immutable=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .immutable)
-          if [ "$immutable" != "true" ]; then
-            echo "::warning::Release $TAG is not immutable, although its notes say so: enable Settings -> General -> Releases -> Enable release immutability"
-          fi
+            --title "OpenWrt $VER AX3200 Vanilla ($TAG)" --notes-file release-notes.md --prerelease
 
-      - name: Disk usage
+      - name: Disk and cache usage
         if: always()
-        run: df -h /
+        run: |
+          df -h /
+          du -sh dl .ccache staging_dir/host staging_dir/toolchain-* build_dir/host build_dir/toolchain-* 2>/dev/null || true
