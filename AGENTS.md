@@ -1,15 +1,25 @@
-# AGENTS.md
+# AGENTS.md — AX3200 Vanilla
+
+## Vanilla branch policy (takes precedence over inherited guidance below)
+
+- Work only on `vanilla`; do not modify `xq-25.12`. Keep upstream research and patch history.
+- Keep official LuCI source unmodified; include Footstrap, Bootstrap, Spanish and DoH, and the agreed CLI tools. Exclude bridger, tcpdump-mini and the custom LuCI apps from the image.
+- Keep `CONFIG_ALL_KMODS=y` and `KALLSYMS` disabled; compare with the official SDK before claiming module compatibility. Keep measured CPU and networking optimizations.
+- Apply new defaults only on positively identified fresh configurations. Preserve retained/restored UCI settings, including open or disabled Wi-Fi networks. Never log or embed generated Wi-Fi keys in firmware.
+- Use official signed APK repositories; simulate targeted LuCI upgrades on a test router first. No blanket upgrades or unapproved flashing/reboots.
+- Build caches are experimental until cold and warm runs are measured. Keep first builds as artifacts, publish experimental releases only with owner approval.
+- Document Vanilla changes in VANILLA.md and UPGRADING.md. Write repository documentation, commit messages and code comments in English; provide Spanish translations for new firmware UI strings. Preserve inherited documentation as historical reference. Do not invent benchmarks.
+- Signed commits are preferred and the owner's key must not be impersonated. The GitHub connector cannot use that key: disclose unsigned commits, and never rewrite published history without explicit approval.
+
+## Inherited Dreyk007 guidance
 
 Guidance for AI coding agents (and people) working on this repository.
 
-**Documentation, read by topic:**
-- `README.md`: what the build does, for users; `BUILDING.md`: building and releasing;
-  `FORKING.md`: what a fork sets up and changes.
-- `UPGRADING.md`: every file the fork adds or changes (1.2), what waits upstream and when to drop
-  the fork's copy (1.3), moving to a new OpenWrt release (2, 3).
-- `RESEARCH.md`: the measurements behind the defaults, a section per topic, each ending with its
-  decision. Do not propose a rejected option again without new data.
-
+**Read the documentation first:** `README.md` (what the build does and why), `BUILDING.md`
+(how it is built and released), `UPGRADING.md` (every file this fork adds or changes, and how it
+is ported to a new OpenWrt release), `RESEARCH.md` (the measurements behind the defaults; each
+section ends with its decision, so do not propose a rejected option again without new data) and
+`TODO.md` (patches to drop once upstream has the fix, deferred candidates).
 OpenWrt's own `.github/llm-review-rules.md` applies to patches. This file only adds what those
 documents do not cover.
 
@@ -18,12 +28,10 @@ documents do not cover.
 - **Measure before changing a default**, and record the setup, method, numbers and decision in
   `RESEARCH.md`.
 - **Keep the documentation of the fork complete:** a new file or an edit of an upstream file goes
-  into the table in `UPGRADING.md` section 1.2, a change sent upstream into section 1.3, a new
-  assumption about upstream into the checklist in section 3.6, a new repository setting or a
-  value tied to this repository into `FORKING.md`.
+  into the table in `UPGRADING.md` section 1.2, a new assumption about upstream into the
+  checklist in section 3.6.
 - **The owner's devices:** flashing, rebooting or changing the configuration of the owner's
-  router needs the owner's explicit OK for each step. Say what the step does (reboot, minutes
-  without network) before asking.
+  router needs the owner's explicit OK for that step.
 
 ## Building and testing
 
@@ -39,11 +47,9 @@ documents do not cover.
   loads with `ucode -e 'loadfile("<file>")()'`. There is no `fs.statvfs`; a failed
   `uclient-fetch -q` exits 8 on HTTP errors, 4 on connection errors and 7 on an invalid chunk
   length or a header line longer than its buffer (the uclient patches of this build). A status
-  line it cannot parse ends the connection early, so that exits 4 too. The updater itself
-  downloads with `curl` and maps its exit codes in `fetch.uc` (an https URL may only redirect to
-  https, the deadline and the image's speed limit are curl's own options).
+  line it cannot parse ends the connection early, so that exits 4 too.
 - Update check: the hidden option `fwupdate.settings.url` points a router at a test server that
-  serves a fake `release.json` (written by `.github/scripts/fwupdate-release-json.py`) and an
+  serves a fake `release.json` (written by `.github/scripts/ax3200-release-json.py`) and an
   image. Remove it afterwards; sysupgrade keeps it.
 - "Keep my packages" without reflashing: after `fwupdate-packages save`, put the router back to
   the packages of its image by writing `/rom/etc/apk/world` to `/etc/apk/world` and running
@@ -55,75 +61,12 @@ documents do not cover.
 - If the agent reaches the router over Wi-Fi, start commands that restart Wi-Fi detached on the
   router, or the session dies with the link.
 
-### QEMU first
-
-- Build with `./build.sh --ccache --qemu` and run `tests/qemu/bench.sh` as root before a router
-  test. On the router test only what QEMU cannot show: the MT7622/MT7915 radios and WED, the
-  PPE, the MT7531 ports, NAND/UBI, the U-Boot environment, LEDs and buttons, and speed.
-- The twin is `armsr/armv8` with the seed's packages and `-mcpu=cortex-a53+crypto+crc`; it drops
-  `ALL_KMODS` and skips the vermagic sync, which serve only the router's official kmods. The two
-  share no target tree, so one checkout builds both and the router's `.config`, manifest and
-  `sha256sums` stay the same after a QEMU build.
-- ARM `virt` numbers virtio-MMIO cards in reverse order of the QEMU command line: the bench adds
-  the WAN card first, so `eth0` is LAN as `board.d/99-default_network` expects. `mac80211_hwsim`
-  radios come up as 6 GHz radios: the bench sets the AX3200 bands, resets both networks to the
-  untouched `wifi config` state (`OpenWrt`, `none`, empty key, disabled) and runs `77_wireless`
-  again; the group also checks that kept user networks (open, OWE, WPA-Enterprise, a `wifinet`
-  without `default_radio` on an off radio, and untouched networks while `/sysupgrade.tgz` exists)
-  stay identical, and the update group compares `wireless` across its kept-settings flash; hwsim
-  rejects the antenna and distance settings (`-95` in the log), not a fault of the image.
-- Options: `tests/qemu/bench.sh --help`. What a group checks: the comment that opens its section
-  in `bench.sh` and the comment of each check. Results and the serial console go to
-  `tmp/qemu-bench/`. A full `--prev-image` run takes about 44 minutes with `--jobs 2`.
-- The group `update` needs a twin built with a release tag
-  (`AX3200_RELEASE=v25.12.7-ax3200-r99 ./build.sh --ccache --qemu`), else it skips. `--prev-image`
-  takes the twin of the oldest supported release (`DG_TAG` in `bench.sh`); build it from its tag
-  with the twin commit cherry-picked: `git checkout v25.12.6-ax3200-r16 && git cherry-pick
-  7d94802a35 && AX3200_RELEASE=v25.12.6-ax3200-r16 ./build.sh --ccache --qemu`.
-- The group `rollback` needs the twins `/work/r15`, `/work/r16`, `/work/r17` and the
-  target-kernel `kmod-dummy` repositories `/work/kmods/r15-r16`, `/work/kmods/r17` with their
-  signing key; without any of them it skips and names what is missing. Build them in a throwaway
-  task (each build replaces `bin/`):
-  - Twins: R15 and R16 from their tag with the twin commit, R17 from `188b903678`:
-    `git checkout v25.12.6-ax3200-r15 && git cherry-pick 7d94802a35 && AX3200_RELEASE=v25.12.6-ax3200-r15 ./build.sh --ccache --qemu`
-    (the same with `r16`); `git checkout 188b903678 && AX3200_RELEASE=v25.12.6-ax3200-r17 ./build.sh --ccache --qemu`.
-    Copy `bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-squashfs-combined-efi.img.gz` and
-    `openwrt-armsr-armv8-generic.manifest` into `/work/r15`, `/work/r16`, `/work/r17`.
-  - `kmod-dummy` repositories: build the R15 twin and the R17 tree with
-    `CONFIG_PACKAGE_kmod-dummy=m` (R17's `build.sh` already selects it; add the same `echo` line
-    to the R15 twin's QEMU `build.sh`). Selecting it changes the kernel config hash, so the
-    package's `kernel=` dependency does not match the twin's kernel: extract
-    `bin/targets/armsr/armv8/packages/kmod-dummy-6.12.112-r1.apk` into a directory tree owned by
-    root, and repack it with
-    `staging_dir/host/bin/apk mkpkg -F <root> -I name:kmod-dummy -I version:6.12.112-r1 -I 'description:The dummy network device' -I arch:aarch64_generic -I license:GPL-2.0-only -I origin:feeds/base/kernel/linux -I 'depends:kernel=<kernel version from the target manifest>' -I provides:kmod-dummy-any -s post-install:<scripts>/post-install -s pre-deinstall:<scripts>/pre-deinstall -s post-upgrade:<scripts>/post-upgrade -o <repo>/kmod-dummy-6.12.112-r1.apk`
-    (scripts from the build's `build_dir/target-*/linux-armsr_armv8/packages/apk-aarch64_generic/kmod-dummy`;
-    the R15/R16 repositories share the kernel, use the R15 twin's build, the R17 repository uses
-    `188b903678`). Make a throwaway key with
-    `openssl ecparam -name prime256v1 -genkey -noout -out /work/kmods/sign-key.pem && openssl ec -in /work/kmods/sign-key.pem -pubout -out /work/kmods/sign-pub.pem`,
-    and in each repository run `staging_dir/host/bin/apk mkndx --allow-untrusted --sign-key
-    /work/kmods/sign-key.pem --output packages.adb kmod-dummy-6.12.112-r1.apk`.
-- The group `rollback` runs the error cases, the R17-with-R18-package round and the R15 target
-  round trip by default (about 24 min; full bench about 44 min); `RB_TARGETS="r17 r16 r15"` runs
-  all three target round trips (about 43 min for the group, a 63 min full bench).
-- `--ui <minutes>` keeps the twin and its release server up and forwards its LuCI to TCP
-  127.0.0.1:18080 of the bench's network namespace; `tmp/qemu-bench/ui.txt` lists the helpers
-  (another release, the support link, updater test packages, offline, a waiting restore, stop).
-- The ISP side of the bench runs in network namespaces of the host's kernel, so the bench needs
-  root with `NET_ADMIN` and `SYS_ADMIN`, `/dev/net/tun`, `/dev/ppp` and the host modules
-  `ppp_generic`, `pppoe`, `gre`, `l2tp_ppp`. In a plain Debian container:
-  `docker run --rm -it --cap-add=NET_ADMIN --cap-add=SYS_ADMIN --security-opt seccomp=unconfined
-  --device=/dev/net/tun --device=/dev/ppp -v "$PWD:/work/openwrt" -w /work/openwrt debian:stable-slim`,
-  then `DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates bash coreutils findutils
-  grep sed gawk util-linux iproute2 qemu-system-arm qemu-efi-aarch64 dnsmasq bind9-dnsutils udhcpc
-  openssh-client curl gzip python3 python3-cryptography tcpdump nftables git iputils-ping iperf3
-  pppoe kea-dhcp6-server xl2tpd`.
-
 ## LuCI and ucode
 
 - Follow the layout of `luci-app-tuning`: a JS view, an rpcd ucode plugin in
   `root/usr/share/rpcd/ucode/<name>.uc` returning `{ 'luci.<name>': methods }`, `menu.d`,
   `acl.d`, `po/templates/*.pot` and `po/ru/*.po`.
-- Every `_()` string needs a Russian translation. LuCI's tools keep the catalogues in sync:
+- For any new user-facing strings in Vanilla, provide Spanish translations; the inherited applications used Russian. LuCI's tools keep the catalogues in sync:
   `feeds/luci/build/i18n-scan.pl package/ax3200/<app> > package/ax3200/<app>/po/templates/<name>.pot`,
   then `feeds/luci/build/i18n-update.pl package/ax3200/<app>/po` (needs gettext). The catalogues
   are kept sorted, without `#:` locations and without line wrapping, and these tools add both:
@@ -153,11 +96,9 @@ documents do not cover.
 
 ## Writing for users
 
-- `README.md` and `README.ru.md` change together, as do `BUILDING*.md` and `FORKING*.md`.
+- `README.md` and `README.ru.md` change together, as do `BUILDING.md` and `BUILDING.ru.md`.
 - Plain language for users. Implementation details (patch numbers, file paths, how something was
   fixed, internal tooling) belong in `UPGRADING.md` and `RESEARCH.md`, not in the README.
-- Release numbers have a capital R in all texts that people read, forum posts included (R17,
-  R6–R14); tags, paths and commands stay as they are.
 - UI texts: say what happens and what it costs, with measured numbers where there are some.
   Leave out the obvious (that a reboot interrupts the network, that one has to log in again) and
   do not say which languages a text comes in.
@@ -165,10 +106,9 @@ documents do not cover.
 
 ## Commits
 
-- Work on `xq-25.12`. Commit messages: `<area>: <what>` (`build:`, `docs:`, `luci-app-tuning:`,
+- For this branch work on `vanilla`. Commit messages: `<area>: <what>` (`build:`, `docs:`, `luci-app-tuning:`,
   `mediatek: mtk_ppe:` …), a body that explains why, with measurements where they matter.
-- Commits in this fork carry no AI attribution trailers (no `Co-Authored-By`). They are signed
-  with the owner's key through the repository's git configuration; do not bypass it.
+- Commits in this fork carry no AI attribution trailers (no `Co-Authored-By`). Use the owner's signing configuration where available; see the Vanilla branch policy above.
 - Combine related commits before they are pushed. Push only when the owner asks; never rewrite
   pushed history without the owner's explicit OK.
 
@@ -189,12 +129,34 @@ documents do not cover.
   `CONFIG_DEVEL=y` and `CONFIG_BPF_TOOLCHAIN_HOST=y`: without `CONFIG_DEVEL` the choice is hidden
   and main builds LLVM from source.
 
-Changes waiting upstream, and when to drop the fork's copy: `UPGRADING.md` section 1.3. Update it
-when a status changes. The README section *Sent Upstream* says only what was sent and where: no
-review or waiting statuses, only a note once a change is merged.
+Waiting upstream (update this list when one is merged or closed, and drop the fork's copy as
+`TODO.md` describes):
+
+| Change in this fork | Submitted as |
+|---|---|
+| `971` flowtable: fetch the hardware counters before a flow is removed | superseded by Pablo Neira Ayuso's "netfilter: flowtable: retrieve stats on flow deletion" ([nf-next v4](https://lore.kernel.org/netfilter-devel/20261029122749.196486-1-pablo@netfilter.org/)), which needs a backport with its mtk_ppe part adapted to `736-03`/`736-04`; carried as `708` in [openwrt/openwrt#26107](https://github.com/openwrt/openwrt/pull/26107) meanwhile |
+| `970` PPE flow accounting (a copy of `736-06` from #26107) | [openwrt/openwrt#26107](https://github.com/openwrt/openwrt/pull/26107) (Alexander Goodkind; our #26081 was closed in its favour) |
+| `976` | in main as `042f7034ea` (Shi Jiayang, `pending-6.18/967-44-…`; our [openwrt/openwrt#26178](https://github.com/openwrt/openwrt/pull/26178) was closed in its favour); the `[25.12]` backport with the bridger update is [openwrt/openwrt#26484](https://github.com/openwrt/openwrt/pull/26484) |
+| bridger update to `4b63ed4` | not submitted: OpenWrt main has `2a2d126` since `fbbcf2f78b`; drop ours once OpenWrt updates past `4b63ed4` |
+| bridger `patches/100-…` | [nbd168/bridger#17](https://github.com/nbd168/bridger/pull/17) |
+| uclient `patches/10[0-2]-…` (header lines longer than 4 KiB, hangs on an invalid response) | [openwrt/uclient#22](https://github.com/openwrt/uclient/pull/22), closed on 2026-11-15 in favour of [openwrt/uclient#20](https://github.com/openwrt/uclient/pull/20) (Filip722), which took up our review: header lines up to 64 KiB, the same `UCLIENT_ERROR_INVALID_RESPONSE`, also for an invalid chunk length |
+| `feeds-patches/luci/` (DDNS status) | [openwrt/luci#9154](https://github.com/openwrt/luci/pull/9154), in LuCI master since 2026-10-30 (`967b74154a`, `377df0286d`); waiting for `openwrt-25.12` |
+| DFS checkbox of `feeds-patches/luci/0003` (from the Archer A5 v4 build) | [openwrt/luci#9295](https://github.com/openwrt/luci/pull/9295), sent from the Archer build. In LuCI master since 2026-11-23 (`8cbf099781`) as a plain *Exclude DFS channels* flag, in `openwrt-25.12` since 2026-11-26 (`0ffd555907`); replace ours with the next LuCI feed revision ([UPGRADING.md 1.3](UPGRADING.md#13-patches-shared-with-the-archer-a5-v4-build)) |
+| `feeds-patches/packages/0002` (https-dns-proxy, from the Archer build) | [openwrt/packages#31416](https://github.com/openwrt/packages/pull/31416), sent from the Archer build, closed on 2026-11-26 in favour of the same fix in [mossdef-org/https-dns-proxy#13](https://github.com/mossdef-org/https-dns-proxy/pull/13) (open) |
+| netifd `patches/000[1-6]-…` (the shutdown fixes of netifd master) | [openwrt/netifd#116](https://github.com/openwrt/netifd/pull/116), cherry-picks for netifd's `openwrt-25.12` branch; the `[25.12]` package update follows once that branch has them |
+| `981` pppoe: wait for RCU readers before reusing a socket (`e7b01bc0202a`) | [openwrt/openwrt#26994](https://github.com/openwrt/openwrt/pull/26994), `[25.12]` only: main has only Linux 6.18, which gets the fix with 6.18.65. The bot wants a cherry-pick line, so a maintainer must comment `[allow cherry-pick]` |
+| `wifi-scripts` `hostapd.uc`: drop `acs_exclude_dfs` only where 160 MHz needs DFS | [openwrt/openwrt#26996](https://github.com/openwrt/openwrt/pull/26996) (main), reworked on 2026-11-29 (`1dc32501e0`) after an ath11k test by the author of #26398. The rule checks the radio's channel flags because self-managed radios such as ath11k can have a DFS-free 160 MHz block; the `[25.12]` cherry-pick follows the merge. Related to [openwrt/openwrt#26398](https://github.com/openwrt/openwrt/pull/26398), which touches the same spot |
+| `wifi-scripts` `mac80211.sh`: use `country_code` for `iw reg set` in `setup_phy` | In OpenWrt main as `56d466a75d` (Felix Fietkau), not in `openwrt-25.12`; carried here as a cherry-pick so the channel flags are read under the configured country. Drop it once 25.12 has it |
+| `ppp6-up`: no `<iface>_6` next to a configured DHCPv6 interface | [openwrt/openwrt#26998](https://github.com/openwrt/openwrt/pull/26998) (main), as a check in `ppp.sh` because main's jailed pppd cannot read the configuration; the `[25.12]` cherry-pick follows the merge |
+| mt76 `0345` (RX reordering with WED v1) | linux-wireless, `[PATCH mt76]`, 2026-11-28, Message-ID `20261128115048.84165-1-dreyksmail@gmail.com`; accepted the same day into Felix Fietkau's `mt76` branch ([nbd168/wireless](https://github.com/nbd168/wireless/commit/e65c6a4e5b1e) `e65c6a4e5b1e`, unchanged); drop ours once 25.12's mt76 has it |
+| `feeds-patches/packages/0003` (https-dns-proxy daemon 2026.10.19) | [mossdef-org/https_dns_proxy#1](https://github.com/mossdef-org/https_dns_proxy/pull/1), the aarond10 merge into the branch the package builds; the package bump follows. The reload fix of the init script is [mossdef-org/https-dns-proxy#14](https://github.com/mossdef-org/https-dns-proxy/pull/14) (not carried here) |
+| mt76 `0329` (from the Archer build) | [openwrt/mt76#1191](https://github.com/openwrt/mt76/pull/1191), sent from the Archer build |
+| `feeds-patches/packages/0001` (xl2tpd as C17, from the Archer build) | Fixed by others: [openwrt/packages#31377](https://github.com/openwrt/packages/pull/31377) (xl2tpd 1.3.20), in master since 2026-11-21; not in `openwrt-25.12` |
 
 ## Working with the owner
 
 - Plan larger features first and get the plan approved.
+- Tests on the owner's devices go step by step, each with the owner's consent; say what a step
+  does (reboot, minutes without network) before asking.
 - Report what actually happened, including failed steps and results that contradict an earlier
   conclusion.

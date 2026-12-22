@@ -1,3 +1,5 @@
+> **Vanilla fork:** This document preserves the original Dreyk007 build as historical reference. For this branch's actual package selection, build instructions and migration policy, see [VANILLA.md](VANILLA.md). Do not use the inherited updater or assume its default settings apply to Vanilla.
+
 ### English · [Русский](BUILDING.ru.md)
 
 # Building the Firmware
@@ -24,19 +26,12 @@ Subsequent builds:
 ./build.sh --ccache   # compiler cache in .ccache: later builds only recompile what changed
 ```
 
-### QEMU twin and bench
-`./build.sh --ccache --qemu` builds the same packages and settings for QEMU's `armsr/armv8` target (output in `bin/targets/armsr/armv8/`). `tests/qemu/bench.sh`, run as root, boots that image with a simulated LAN and ISP and tests the build's functions before a router does. Its options and requirements are in [`AGENTS.md`](AGENTS.md#qemu-first).
-
 ## Build and Release with GitHub Actions
 The workflow [`.github/workflows/build-ax3200.yml`](.github/workflows/build-ax3200.yml) runs `build.sh --install-deps` on a GitHub-hosted runner (Ubuntu 26.04 by default) and publishes the files of `bin/targets/mediatek/mt7622/` — the same images, `sha256sums` and buildinfo files as a local build — as a GitHub release. It only runs on demand: *Actions → Build AX3200 firmware → Run workflow*. Options:
 * **Release tag** — empty for the next `v<OpenWrt version>-ax3200-r<N>`;
 * **Publish as a pre-release**: routers do not offer pre-releases as updates;
 * **Update from LuCI** — `auto`; `reset` if the release can only be installed without keeping the settings; `manual` if it has to be installed by hand (no update button). For `reset` and `manual` the notes (and optionally a link to the instructions) are shown on the router's update page;
-* **`rollback_min`** — the oldest release tag the update page may roll back to (`rollback_min` in `release.json`; default `v25.12.6-ax3200-r15`; empty leaves the field out and the updater uses that same tag);
 * **Runner image** — `ubuntu-26.04`, or `ubuntu-24.04` as a fallback.
-
-**Repository settings** (*Settings → Secrets and variables → Actions*):
-* secret `FWUPDATE_SIGN_KEY` — the key that signs the updater package of each release ([`luci-app-fwupdate/README.md`](package/ax3200/luci-app-fwupdate/README.md)); its public half must be in `CONFIG_FWUPDATE_PUBKEYS` of `ax3200.config`. Not set or not matching: the release goes out without the package and the routers keep the updater of their image.
 
 A full build takes about two hours on the 4-core runner; the source downloads (`dl/`) and the compiler cache (`.ccache`, `build.sh --ccache`) are kept between runs, so later builds are faster. If the build fails, its log is attached to the run as the `build-log` artifact.
 
@@ -46,7 +41,7 @@ gh attestation verify openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s-squashfs-
 gh release verify-asset <release tag> openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s-squashfs-sysupgrade.itb --repo Dreyk007/openwrt-ax3200
 ```
 
-> **Forks:** what a fork sets up and changes (GitHub Actions, the repository settings, its own signing keys, the links in the README) is in [FORKING.md](FORKING.md).
+> The repository also carries OpenWrt's own CI workflows (`kernel.yml`, `packages.yml`, `toolchain.yml`, `github-release.yml`, …). They are meant for openwrt/openwrt: after enabling Actions in the fork, disable them (*Actions → workflow → ⋯ → Disable workflow*, or `gh workflow disable <file>`), otherwise pushes and `v*` tags trigger them.
 
 ## Manual Build
 ```bash

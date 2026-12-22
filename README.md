@@ -1,10 +1,12 @@
+> **Vanilla fork:** This document preserves the original Dreyk007 build as historical reference. For this branch's actual package selection, build instructions and migration policy, see [VANILLA.md](VANILLA.md). Do not use the inherited updater or assume its default settings apply to Vanilla.
+
 ![OpenWrt logo](include/logo.png)
 
 ### English · [Русский](README.ru.md)
 
-# OpenWrt 25.12.7 — Optimized Custom Build for Xiaomi AX3200 / Redmi AX6S
+# OpenWrt 25.12.6 — Optimized Custom Build for Xiaomi AX3200 / Redmi AX6S
 
-[![Download the latest release](https://img.shields.io/github/v/release/Dreyk007/openwrt-ax3200?style=for-the-badge&label=Download&color=2ea44f)](https://github.com/Dreyk007/openwrt-ax3200/releases/latest) [![Installation](https://img.shields.io/badge/Installation-0969da?style=for-the-badge)](#installation) [![Support](https://img.shields.io/badge/Support-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://dreyk007.github.io/support/)
+[![Download the latest release](https://img.shields.io/github/v/release/Dreyk007/openwrt-ax3200?style=for-the-badge&label=Download&color=2ea44f)](https://github.com/Dreyk007/openwrt-ax3200/releases/latest) [![Installation](https://img.shields.io/badge/Installation-0969da?style=for-the-badge)](#installation)
 
 **Which file to download:**
 * **first installation** from the stock firmware: the file ending in `factory.bin`;
@@ -12,24 +14,22 @@
 
 Other cases (OpenWrt 23.05 or older, back to the stock firmware) are described in [Installation](#installation).
 
-This repository (branch **`xq-25.12`**) is a fork of the stable **OpenWrt 25.12.7** release (`Linux 6.12.122`) tailored for the **Xiaomi Router AX3200 (RB01) / Redmi Router AX6S (RB03)** built on the **MediaTek MT7622B + MT7531BE + MT7915E** platform (it also carries the MediaTek changes from the `remittor` tree).
+This repository (branch **`xq-25.12`**) is a fork of the stable **OpenWrt 25.12.6** release (`Linux 6.12.112`) tailored for the **Xiaomi Router AX3200 (RB01) / Redmi Router AX6S (RB03)** built on the **MediaTek MT7622B + MT7531BE + MT7915E** platform (it also carries the MediaTek changes from the `remittor` tree).
 
 The goal of the build is **line-rate 1 Gbps wired and Wi-Fi 6 throughput, low latency, U-Boot NVRAM anti-brick protection and a complete out-of-the-box home router feature set**, while staying compatible with the official OpenWrt package repository.
 
-**Discussion and user reports:** [4PDA](https://4pda.to/forum/index.php?showtopic=1033757&view=findpost&p=145624215) (in Russian) · [OpenWrt Forum](https://forum.openwrt.org/t/openwrt-25-12-6-for-xiaomi-ax3200-redmi-ax6s-hardware-offload-fixes-operating-modes-updates-from-luci-and-more/255203) · [Reddit r/openwrt](https://www.reddit.com/r/openwrt/comments/1xp2896/i_made_an_openwrt_2512_build_for_the_xiaomi/)
-
 > [!WARNING]
-> After a new installation Wi-Fi is **enabled with the public default password `12345678`** and the web interface has **no root password**. Set both right after flashing (LuCI → *System → Administration* and *Network → Wireless*).
+> Wi-Fi is **enabled on first boot with the public default password `12345678`** and the web interface has **no root password**. Set both right after flashing (LuCI → *System → Administration* and *Network → Wireless*).
 
-**Contents:** [Highlights](#highlights) · [Installation](#installation) · [Key changes](#key-changes) · [Operating modes](#operating-modes) · [Firmware updates](#firmware-updates) · [SQM or hardware offloading?](#sqm-or-hardware-offloading) · [Wi-Fi 160 MHz and VR](#wi-fi-at-160-mhz-he160-and-vr-streaming) · [Pre-installed packages](#pre-installed-packages) · [Sent upstream](#sent-upstream) · [Building](BUILDING.md) · [Updating to a new release](UPGRADING.md) · [Research and measurements](RESEARCH.md) · [Support the Project](#support-the-project)
+**Contents:** [Highlights](#highlights) · [Installation](#installation) · [Key changes](#key-changes) · [Operating modes](#operating-modes) · [Firmware updates](#firmware-updates) · [SQM or hardware offloading?](#sqm-or-hardware-offloading) · [Wi-Fi 160 MHz and VR](#wi-fi-at-160-mhz-he160-and-vr-streaming) · [Pre-installed packages](#pre-installed-packages) · [Building](BUILDING.md) · [Updating to a new release](UPGRADING.md) · [Research and measurements](RESEARCH.md)
 
 ---
 
 ## Highlights
 * **Line-rate routing with almost no CPU load:** hardware NAT (PPE) and Wi-Fi offloading (WED) are enabled by default, and kernel fixes keep the per-client traffic statistics and the interface graphs correct with them ([section 2](#2-hardware-nat-and-wi-fi-6-acceleration-hfo--wed)). SQM (CAKE) is pre-installed for slower links with bufferbloat ([SQM or hardware offloading?](#sqm-or-hardware-offloading)).
 * **Measured for PC VR streaming:** a wired PC reaches a 2×2 HE160 client at 1.25–1.35 Gbit/s, and a 200 Mbit/s VR-like stream gets a 1.7 ms median ping ([Wi-Fi 160 MHz and VR](#wi-fi-at-160-mhz-he160-and-vr-streaming)).
-* **Operating modes in LuCI:** one page, *AX3200 / Redmi AX6S → Operating mode*, switches between setups measured on this router: balanced (default), maximum wired → Wi-Fi throughput with `bridger`, low latency for VR and gaming over Wi-Fi, and SQM for slow links ([Operating modes](#operating-modes)).
-* **More stable Wi-Fi:** 46 Wi-Fi driver fixes and 3 hostapd fixes improve stability, security, performance and signal reception. Both radios have defaults tuned for this router, and 160 MHz on 5 GHz is optional ([section 4](#4-wi-fi-defaults-77_wireless), [HE160](#wi-fi-at-160-mhz-he160-and-vr-streaming)).
+* **Operating modes in LuCI:** one page, *System → Operating mode*, switches between setups measured on this router: balanced (default), maximum wired → Wi-Fi throughput with `bridger`, low latency for VR and gaming over Wi-Fi, and SQM for slow links ([Operating modes](#operating-modes)).
+* **More stable Wi-Fi:** 46 Wi-Fi driver fixes and 2 hostapd fixes improve stability, security, performance and signal reception. Both radios have defaults tuned for this router, and 160 MHz on 5 GHz is optional ([section 4](#4-wi-fi-defaults-77_wireless), [HE160](#wi-fi-at-160-mhz-he160-and-vr-streaming)).
 * **No "6 reboots → orange LED" soft-brick:** the U-Boot boot flags are checked on every boot ([section 3](#3-nvram-anti-brick-protection-6-reboots--orange-led-fix)).
 * **Official packages work:** the kernel is built like the official one, so `kmod-*` packages from the official repository install and load ([section 7](#7-official-package-repository-compatibility-vermagic--apk)).
 * **Tuned for the Cortex-A53:** GCC 15, `-O2` with the ARMv8 Crypto and CRC32 instructions, LTO, the `schedutil` frequency governor ([section 1](#1-compiler-and-cpu-arm-cortex-a53)).
@@ -81,11 +81,8 @@ Commands on the router are run over SSH: `ssh root@192.168.1.1` (built into Linu
 
 If the exploit does not work with your stock firmware version, see the wiki for the alternatives (stock firmware with telnet, `netmode 4` methods, UART).
 
-<p align="center">❤️ Installed and everything works?</p>
-<p align="center"><a href="https://dreyk007.github.io/support/"><img src="https://img.shields.io/badge/Support_the_project-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Support the project"></a></p>
-
 ### B. Upgrade from OpenWrt 24.10 / 25.12
-The settings are kept. From R15 on the router can do this by itself: *AX3200 / Redmi AX6S → Build updates* (before R18 the page is *System → Build updates*); for earlier releases of this build (R6–R14), use the update command in [Firmware updates](#firmware-updates).
+The settings are kept. From r15 on the router can do this by itself: *System → AX3200 / AX6S build updates*; for earlier releases of this build (r6–r14), use the update command in [Firmware updates](#firmware-updates).
 
 1. Download `openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s-squashfs-sysupgrade.itb` from the [latest release](https://github.com/Dreyk007/openwrt-ax3200/releases/latest).
 2. In LuCI open *System → Backup / Flash Firmware*, click *Flash image...* under *Flash new firmware image*, choose the file and click *Upload*.
@@ -232,10 +229,10 @@ The files of every change are listed in [UPGRADING.md](UPGRADING.md#12-this-buil
   * **2.4 GHz:** `HT20`, channel `1`, WPA2 (`psk2+ccmp`) for the best IoT compatibility.
   * **5 GHz:** `HE80` on the non-DFS channel `36` (no 1–10 minute DFS/CAC radar drop-outs), `noscan='1'` (no fallback to a narrower channel because of neighbouring networks), WPA2/WPA3 mixed mode (`sae-mixed`) with `ocv='0'` (SAE client compatibility), WNM-Sleep Mode (`wnm_sleep_mode='1'`, `wnm_sleep_mode_no_keys='1'`) and `dtim_period='3'`, which let phones sleep longer and save battery.
   * **SSIDs:** `<board>-<band>-<radio><last 4 hex digits of the MAC>`, e.g. `redmi-router-ax6s-2g-0a1b2` and `redmi-router-ax6s-5g-1a1b2`; password **`12345678`**.
-* These defaults are for a new installation. If the settings were kept, Wi-Fi stays as it was after an update or an upgrade from OpenWrt, including an open network and a radio that is off.
+* Settings are applied only if the radio has no Wi-Fi key yet, so they never overwrite a restored configuration.
 * **Channel `auto`:** automatic channel selection is tuned for this router: on 2.4 GHz it prefers the non-overlapping channels 1, 6 and 11, and on 5 GHz it avoids the channels with a radar check (DFS), where the network can drop for 1–10 minutes. Channels 12–13 and the DFS channels are enabled with checkboxes in *Network → Wireless → Edit*. If every 5 GHz channel in your country needs a radar check, tick the DFS box; at 160 MHz the DFS channels are used without it when your country has no 160 MHz block outside DFS.
 * **Full `wpad-mbedtls`** instead of `wpad-basic-mbedtls`, OpenWrt's default for this router. The basic variant already supports WPA3 (SAE), 802.11r and 802.11k; the full one adds 802.11v (WNM), which the WNM-Sleep Mode of the 5 GHz defaults above needs, as well as WPS, WPA2/WPA3-Enterprise (802.1X, built-in RADIUS server), 802.11s mesh and Wi-Fi Easy Connect (DPP). Fast roaming (802.11k/v/r) stays off, as in stock OpenWrt: it only matters when several access points share one SSID. For such a network enable it in the wireless settings and install `usteer` (`apk add usteer luci-app-usteer`).
-* **Wi-Fi driver fixes from mt76 master** (44 fixes on top of the mt76 of OpenWrt 25.12, plus 2 local mt76 fixes, and 3 hostapd fixes: one from OpenWrt main and 2 local fixes of automatic channel selection): recovery after a radio firmware crash, kernel and hostapd crashes when clients connect or disconnect or when Wi-Fi settings are reloaded, TX aggregation for voice-priority traffic on 5 GHz, correct HE DCM / VHT STBC client capabilities; frames from 5 GHz clients are put back in order again, and repeated (replayed) frames are dropped. On 2.4 GHz the adaptive sensitivity (SCS) of the MT7622 works again (a driver bug had kept it at its default since 2022): on the busy 2.4 GHz channel of the test setup it halved the time the radio considered the channel busy (31 → 15 %) and reduced ping loss to the clients. The threshold never goes above the signal of the weakest connected client. Details: [RESEARCH.md](RESEARCH.md#10-wi-fi-driver-fixes-from-mt76-master).
+* **Wi-Fi driver fixes from mt76 master** (44 fixes on top of the mt76 of OpenWrt 25.12, plus 2 local mt76 fixes and 2 hostapd fixes from OpenWrt main): recovery after a radio firmware crash, kernel and hostapd crashes when clients connect or disconnect or when Wi-Fi settings are reloaded, TX aggregation for voice-priority traffic on 5 GHz, correct HE DCM / VHT STBC client capabilities; frames from 5 GHz clients are put back in order again, and repeated (replayed) frames are dropped. On 2.4 GHz the adaptive sensitivity (SCS) of the MT7622 works again (a driver bug had kept it at its default since 2022): on the busy 2.4 GHz channel of the test setup it halved the time the radio considered the channel busy (31 → 15 %) and reduced ping loss to the clients. The threshold never goes above the signal of the weakest connected client. Details: [RESEARCH.md](RESEARCH.md#10-wi-fi-driver-fixes-from-mt76-master).
 
 ### 5. Network Stack and Memory (256 MB RAM)
 * **Packet steering, mode 2** (`packet_steering='2'`, *Enabled (all CPUs)*, `steering_flows='128'`): pins the threaded NAPI workers of the Ethernet (`mtk_eth`) and Wi-Fi (`mt76`) drivers to different CPU cores, spreads RPS over both cores and enables RFS with 128 flows. Compared to mode 1 it gives 6–11 % more wired → Wi-Fi throughput to a client receiving more than ~1.2 Gbit/s and shares the load between the cores more evenly, with the same latency in the household tests ([RESEARCH.md](RESEARCH.md#13-packet-steering-mode-2-and-the-operating-modes)). The *SQM* operating mode uses mode 1, which needs less CPU with CAKE ([RESEARCH.md](RESEARCH.md#9-wan-bufferbloat-and-the-need-for-sqm)). `irqbalance` is not installed: it moves only the IRQs, not the NAPI threads that do the packet processing, so it can split the Ethernet IRQs away from their NAPI CPU, and on the device it brought no gain ([RESEARCH.md](RESEARCH.md#1-irqbalance-vs-packet-steering)). It can still be added with `apk add irqbalance`.
@@ -247,13 +244,13 @@ The files of every change are listed in [UPGRADING.md](UPGRADING.md#12-this-buil
 * **LAN NTP server** (`system.ntp.enable_server='1'`).
 * **`zram-swap` 120 MB with `lz4`** (`CONFIG_KERNEL_ZRAM_DEF_COMP_LZ4=y`) and `vm.swappiness=100`, `vm.page-cluster=0`, `vm.vfs_cache_pressure=50`.
 * **Services are restarted indefinitely** after crashes (procd `respawn_retry='0'`); `https-dns-proxy` tolerates WAN reconnects (`conn_loss_time='30'`).
-* **Fixes not in OpenWrt 25.12.7:**
-  * Linux kernel: no kernel panic when a program that handles traffic through NFQUEUE, such as `nfqws` of zapret, re-injects a packet the kernel does not expect: the packet is dropped and the kernel log shows a warning once (the random reboots of [openwrt/openwrt#26151](https://github.com/openwrt/openwrt/issues/26151)); the hardware offloading fixes of [section 2](#2-hardware-nat-and-wi-fi-6-acceleration-hfo--wed): correct per-client traffic statistics and fixes of offloaded connections from newer kernels (closing TCP connections, VLAN and PPPoE headers); the remaining PPPoE fixes from newer kernels; two switch fixes from OpenWrt main: a short packet that could not be padded to the minimum length is no longer sent from freed memory, and a failed read of a switch register no longer counts as a success;
-  * hostapd: a delayed Deauthentication or Disassociation transmit status no longer removes a station that has associated again (OpenWrt main), and the ACS survey fixes of this build ([section 4](#4-wi-fi-defaults-77_wireless));
-  * ppp: update to 2.5.5 from OpenWrt main: out-of-bounds writes and reads in packet handling fixed, stricter permissions of scripts and secrets files; no second IPv6 client next to a DHCPv6 interface you set up yourself;
-  * dnsmasq: with `noresolv` (the DoH setup), stopping dnsmasq keeps the router's own DNS lookups on the local resolver instead of sending them to the provider's servers;
-  * uclient: a download whose response has an invalid chunk length or a header line longer than the buffer fails at once instead of hanging;
-  * mt76: the Wi-Fi driver fixes of [section 4](#4-wi-fi-defaults-77_wireless) (the 25.12.7 driver does not have them).
+* **Fixes ahead of OpenWrt 25.12.7:**
+  * Linux kernel, CVE-2026-98432: a TCP connection to the router itself with crafted IPv4 options could crash it or corrupt kernel memory (the fix of Linux 6.12.113);
+  * no kernel panic when a program that handles traffic through NFQUEUE, such as `nfqws` of zapret, re-injects a packet the kernel does not expect: the packet is dropped and the kernel log shows a warning once (the random reboots of [openwrt/openwrt#26151](https://github.com/openwrt/openwrt/issues/26151));
+  * the root certificate "emSign ECC Root CA – G3" is no longer trusted: it issued certificates with keys anyone can recover;
+  * musl, CVE-2026-107891: integer overflows in regular expressions;
+  * dnsmasq: its developer's security fixes, among them memory errors in DNS and DHCPv6 processing and a leak that made DNS cache poisoning easier;
+  * dnsmasq: large hosts files, such as ad-blocking lists, load in seconds instead of minutes.
 
 ### 6. How the Defaults Are Applied (`99-custom-settings`)
 `uci-defaults` scripts run on the first boot after **every** flash, including a sysupgrade that keeps settings. `files/etc/uci-defaults/99-custom-settings` applies the settings from sections 2 and 5 and the DoH, statistics, DDNS autostart and LuCI theme defaults (see [Pre-installed packages](#pre-installed-packages)) **only once per configuration** and stores a marker in `/etc/config/ax3200`. Your own changes (for example HFO disabled in favour of SQM) are therefore preserved across upgrades. Only removing the collectd include of older builds runs on every flash. Five later changes are also applied once to configurations upgraded from earlier builds: `bridger` off, packet steering mode 2 instead of mode 1 (unless SQM is on), the dnsmasq server list cleared of the entries `https-dns-proxy` left there, unfiltered Quad9 and AdGuard DoH backups added only to an untouched package setup, and the watchcat check that reconnects to the internet instead of rebooting, if watchcat still has its original settings (see [Pre-installed packages](#pre-installed-packages)). The list of LuCI themes is brought in line with the installed themes on every boot (`files/etc/init.d/luci-themes`), so this also works after restoring a settings backup made on another firmware. To re-apply the build defaults:
@@ -264,18 +261,17 @@ reboot
 ```
 
 ### 7. Official Package Repository Compatibility (`vermagic` + `apk`)
-* `vermagic_update.sh` downloads the kernel `vermagic` of the official OpenWrt 25.12.7 release (`30e4de7b4a725a404b096d4b90611e62`) and `scripts/getvermagic.sh` builds the kernel with it, so `kmod-*` packages from the official repository install without `vermagic` mismatch errors.
+* `vermagic_update.sh` downloads the kernel `vermagic` of the official OpenWrt 25.12.6 release (`685dcedeed3538a4cc670fc3fd59eac1`) and `scripts/getvermagic.sh` builds the kernel with it, so `kmod-*` packages from the official repository install without `vermagic` mismatch errors.
 * **The kernel configuration matches the official one.** A matching `vermagic` is not enough on its own: an official module only works if every kernel structure it uses has the same layout. The official buildbot builds with `CONFIG_ALL_KMODS=y` and without `KALLSYMS`, which changes `struct module`, `net_device`, `struct net` and `sk_buff`. This build does the same (`CONFIG_ALL_KMODS=y`, `# CONFIG_KERNEL_KALLSYMS is not set`), so its kernel `.config` differs from the one in the official SDK only in the GCC version, the `schedutil` default governor and the zram compression backends — none of them affects the module ABI.
 * **Verified on the device:** the official `kmod-dummy` and `kmod-wireguard` (with the NEON-accelerated ChaCha20/Poly1305 modules) load and work; a WireGuard tunnel carried ~2 GiB at 530–600 Mbit/s without kernel errors.
 * `ALL_KMODS` only builds all kernel modules into `bin/`; the firmware contains just the selected ones. Without `KALLSYMS` the kernel is ~260 KiB smaller in flash and ~0.7 MiB smaller in RAM, and kernel oops traces show addresses instead of function names (as in official images).
 * Packages are managed with OpenWrt 25.12's native **`apk`** (`apk-mbedtls`) and `luci-app-package-manager`.
-* **PPTP is not supported:** the protocol is outdated and insecure, and the PPTP package from the official repository does not work with this build. PPPoE and L2TP are built in.
 
 ---
 
 ## Operating Modes
 
-The best acceleration settings depend on how the router is used. LuCI → *AX3200 / Redmi AX6S → Operating mode* (`luci-app-tuning`, a package of this build) sets them together, as modes measured on this router ([RESEARCH.md](RESEARCH.md#13-packet-steering-mode-2-and-the-operating-modes)): the flow offloading type, WED, `bridger`, packet steering, the CPU frequency governor and SQM. Each mode lists whom it suits, its pros and cons with the measured numbers, and its warnings.
+The best acceleration settings depend on how the router is used. LuCI → *System → Operating mode* (`luci-app-tuning`, a package of this build) sets them together, as modes measured on this router ([RESEARCH.md](RESEARCH.md#13-packet-steering-mode-2-and-the-operating-modes)): the flow offloading type, WED, `bridger`, packet steering, the CPU frequency governor and SQM. Each mode lists whom it suits, its pros and cons with the measured numbers, and its warnings.
 
 | Mode | For | Settings |
 |---|---|---|
@@ -293,13 +289,11 @@ The best acceleration settings depend on how the router is used. LuCI → *AX320
 
 ## Firmware Updates
 
-From R10 on, the router looks for new releases of this build on GitHub. When a release is out, the Overview page shows a notice. LuCI → *AX3200 / Redmi AX6S → Build updates* (before R18: *System → Build updates*) lists what changed and installs the update with one button, with or without keeping the settings; before installing, the router checks that the file is complete and fits this router. Some releases cannot be installed this way, for example when the flash layout changes: the page then says why and links to the instructions. The interval can be changed on the same page, and build updates can be turned off completely there: the router then asks GitHub for nothing, and the firmware is updated by hand. The updater also updates itself from new releases: the updater package is signed and checked first, and the router falls back to its built-in copy if the check fails or the package fails while it runs. Turning build updates off on the page stops this too.
+From r10 on, the router looks for new releases of this build on GitHub. When a release is out, the Overview page shows a notice. LuCI → *System → AX3200 / AX6S build updates* lists what changed and installs the update with one button, with or without keeping the settings; before installing, the router checks that the file is complete and fits this router. Some releases cannot be installed this way, for example when the flash layout changes: the page then says why and links to the instructions. The check can be turned off or set to another interval on the same page.
 
 This is standard OpenWrt behaviour: an update removes the packages you installed yourself. With **Keep my packages** next to the update button (on by default), the router installs them again once it is online after the update, and repeats replacements of image packages, such as `dnsmasq-full` instead of `dnsmasq`; services you had turned off stay off. Packages installed not from a repository (from a file or by an install script) have to be installed again by hand: the page lists them. After installing them, the router restarts once, so that they start as after a normal boot. An update made another way (*Backup / Flash Firmware*, `sysupgrade`) does not restore packages.
 
-From R18 the page can also roll back to an earlier release: in *Installed firmware* click **Roll back to an earlier version…**, pick the release and confirm. The settings are kept, your packages are installed again once the older release is online, and that release offers the update again (you can skip it). You can go back as far as R15.
-
-**Updating earlier releases (R6–R14) with one command.** On R10–R14 the update page fails with "no connection to GitHub", and R6–R9 have no update page. To update any earlier release of this build to the latest one with the settings and packages kept, run this over SSH or in LuCI's web terminal (*Services → Terminal*):
+**Updating earlier releases (r6–r14) with one command.** On r10–r14 the update page fails with "no connection to GitHub", and r6–r9 have no update page. To update any earlier release of this build to the latest one with the settings and packages kept, run this over SSH or in LuCI's web terminal (*Services → Terminal*):
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Dreyk007/openwrt-ax3200/HEAD/ax3200-update.sh | sh
 ```
@@ -323,7 +317,7 @@ Attended Sysupgrade, OpenWrt's own update tool, is not part of this build. It ca
 
 **How to choose:** run a bufferbloat test (e.g. Waveform "Bufferbloat Test") over a wired connection with the default settings. If latency under load stays low (grade A/B), keep HFO. If it grows by tens or hundreds of milliseconds and your plan is below ~300 Mbit/s, switch to SQM.
 
-**Switch to SQM:** LuCI → *AX3200 / Redmi AX6S → Operating mode* → **SQM (slow link)**, enter the download and upload rates (~85–95 % of the speeds measured without SQM) and click *Apply*; the router reboots. Then repeat the test. The mode switches hardware offloading to software offloading, which works with SQM on this router at the same speed and latency, and turns on CAKE on the WAN at the entered rates. Further SQM options, such as the link layer overhead of DSL, stay in LuCI → *Network → SQM QoS*.
+**Switch to SQM:** LuCI → *System → Operating mode* → **SQM (slow link)**, enter the download and upload rates (~85–95 % of the speeds measured without SQM) and click *Apply*; the router reboots. Then repeat the test. The mode switches hardware offloading to software offloading, which works with SQM on this router at the same speed and latency, and turns on CAKE on the WAN at the entered rates. Further SQM options, such as the link layer overhead of DSL, stay in LuCI → *Network → SQM QoS*.
 
 **Back to HFO:** choose *Balanced*.
 
@@ -337,8 +331,8 @@ This section is only for those who run zapret on the router to get around DPI bl
 
 * **Install zapret with Zapret Manager.** It sets the firewall up for this build by itself: with hardware offloading on, a connection goes to the hardware only after its first 30 packets. zapret then sees the start of every connection and works in all operating modes, while downloads still go through the hardware. Without this change zapret missed the connections of wired clients and, in the *SQM* mode, of all clients. Details: [RESEARCH.md](RESEARCH.md#14-zapret-and-flow-offloading).
 * **Operating modes** can be switched while zapret runs: it keeps working.
-* **Random reboots with zapret** are fixed in this build (R13): the official 25.12 kernel crashes on some packets that zapret hands back ([openwrt/openwrt#26151](https://github.com/openwrt/openwrt/issues/26151)); here only such a packet is dropped.
-* **Steer** of Zapret Manager needs the full `ip` command, which this build includes since R14. On R13 run `apk update && apk add ip-full '!ip-tiny'` before installing anything with Zapret Manager, or Steer will not install.
+* **Random reboots with zapret** are fixed in this build (r13): the official 25.12.6 kernel crashes on some packets that zapret hands back ([openwrt/openwrt#26151](https://github.com/openwrt/openwrt/issues/26151)); here only such a packet is dropped.
+* **Steer** of Zapret Manager needs the full `ip` command, which this build includes since r14. On r13 run `apk update && apk add ip-full '!ip-tiny'` before installing anything with Zapret Manager, or Steer will not install.
 * **IPv6:** zapret handles only IPv4 by default. If your provider gives you IPv6, devices may reach a site over IPv6 past zapret: enable IPv6 in Zapret Manager.
 * **After a firmware update** zapret is not installed again by itself, because it is installed from a file: the update page lists it among the packages to install by hand. Wait until that page shows the packages restored (the router restarts once more after installing them), then install Zapret Manager and zapret with it; the firewall is set up again as well. If the update kept the settings, the zapret settings are kept too, but Zapret Manager sets its own main strategy when it installs zapret: if you had chosen another one, choose it again.
 
@@ -375,31 +369,16 @@ Measured with a 2×2 HE160 laptop as the headset about 1 m from the router (link
 
 ## Pre-installed Packages
 * **Web UI:** `luci`, `luci-ssl`, full Russian and English localization (`CONFIG_LUCI_LANG_ru=y`; the language follows the browser). Themes: **Footstrap** (default) — the new LuCI theme with a collapsible sidebar or top bar, light/dark modes, a menu search and an *Appearance* page for colours, density, layout and wallpaper — and the stock **Bootstrap**. After an upgrade from an older build or after restoring a settings backup made on another firmware, Footstrap is listed again and a removed theme (OpenWrt-2020, Material) is replaced with Footstrap automatically.
-* **Encrypted DNS (DoH, HTTP/2 & HTTP/3):** `https-dns-proxy` + `luci-app-https-dns-proxy` (Cloudflare and Google, plus unfiltered Quad9 and AdGuard as backups). The backups keep names resolving after a short pause when Cloudflare and Google are both unreachable; a DoH setup you changed yourself is preserved. Clients are not forced to use the router's DNS (`force_dns='0'`), so client-side encrypted DNS such as Android Private DNS (DoT) keeps working. Fixed in this build: `https-dns-proxy` could leave its own entries in the server list of dnsmasq, so that the router kept blocking iCloud Private Relay and the automatic DoH of Firefox, and after DoH was turned off kept sending queries to the stopped proxies. After a reboot the router no longer sends DNS queries to the provider's servers for the few seconds until the proxies start. With DoH on, the router's own services, such as the time sync, no longer use the provider's DNS servers when they start while dnsmasq restarts.
+* **Encrypted DNS (DoH, HTTP/2 & HTTP/3):** `https-dns-proxy` + `luci-app-https-dns-proxy` (Cloudflare and Google, plus unfiltered Quad9 and AdGuard as backups). The backups keep names resolving after a short pause when Cloudflare and Google are both unreachable; a DoH setup you changed yourself is preserved. Clients are not forced to use the router's DNS (`force_dns='0'`), so client-side encrypted DNS such as Android Private DNS (DoT) keeps working. Fixed in this build: `https-dns-proxy` could leave its own entries in the server list of dnsmasq, so that the router kept blocking iCloud Private Relay and the automatic DoH of Firefox, and after DoH was turned off kept sending queries to the stopped proxies.
 * **SQM / CAKE QoS:** `luci-app-sqm` (`sqm-scripts`, `kmod-sched-cake`) — installed but **disabled** by default; the *SQM* operating mode sets it up.
 * **Home network services:**
   * `luci-app-upnp` (`miniupnpd-nftables`), `luci-app-wol` (`etherwake`), `luci-app-wifischedule`, `luci-app-uhttpd`;
   * `luci-app-watchcat` (*Services → Watchcat*): when none of `1.1.1.1`, `8.8.8.8` and `9.9.9.9` has answered for 4 minutes, the router reconnects to the internet, and again every 4–5 minutes until they answer. This brings back, for example, a PPPoE connection that stays up but passes no traffic. The package default instead rebooted the router after 6 hours without a reply from `8.8.8.8` alone. Watchcat settings you changed yourself are kept, and with an L2TP or PPTP connection the package default stays;
   * `luci-app-ddns`: its autostart is off while no DDNS service is enabled (set up a service, then *Services → Dynamic DNS → Start DDNS*). With a LuCI fix ([openwrt/luci#9154](https://github.com/openwrt/luci/pull/9154)): without internet the DDNS status no longer leaves LuCI's Overview empty for 10 s per service;
-  * `luci-app-tuning`: operating modes (*AX3200 / Redmi AX6S → Operating mode*), a package of this build in `package/ax3200/`. It replaces `luci-app-cpufreq` of earlier builds: the CPU frequency governor is set on the same page;
-  * `luci-app-fwupdate`: firmware updates (*AX3200 / Redmi AX6S → Build updates*), a package of this build in `package/ax3200/`;
+  * `luci-app-tuning`: operating modes (*System → Operating mode*), a package of this build in `package/ax3200/`. It replaces `luci-app-cpufreq` of earlier builds: the CPU frequency governor is set on the same page;
+  * `luci-app-fwupdate`: firmware updates (*System → AX3200 / AX6S build updates*), a package of this build in `package/ax3200/`;
   * `bridger`: wired → Wi-Fi traffic in hardware, off by default, enabled by the *Maximum throughput* mode ([section 2](#2-hardware-nat-and-wi-fi-6-acceleration-hfo--wed)).
 * **Monitoring and diagnostics:** `luci-app-nlbwmon` (per-client traffic accounting), `luci-app-statistics` (`collectd` graphs of CPU load and frequency, RAM, `br-lan`/`wan`, Wi-Fi, conntrack, hardware sensors and the MT7915E temperature; the `wan` graph includes offloaded traffic, see [Interface graphs with offloading](#2-hardware-nat-and-wi-fi-6-acceleration-hfo--wed)), `luci-app-ttyd` (web terminal), CLI tools `htop`, `nano`, `curl`, `iperf3`, `ethtool`, `tcpdump-mini`, `bind-dig`, `mtr-nojson` and the full `ip` command (`ip-full`, which packages such as Steer of Zapret Manager need).
-
----
-
-## Sent Upstream
-
-Fixes that matter beyond this build go to the OpenWrt developers. Once one is in OpenWrt, the build switches to the upstream version.
-
-* **Traffic accounting with hardware offloading.** Kernel: the netfilter maintainer Pablo Neira Ayuso reworked our patch into [his own](https://lore.kernel.org/netfilter-devel/20261029122749.196486-1-pablo@netfilter.org/), merged into net-next. OpenWrt: our fix is part of [openwrt/openwrt#26107](https://github.com/openwrt/openwrt/pull/26107) by Alexander Goodkind, tested on this router.
-* **Wired → Wi-Fi traffic in hardware (bridger).** The kernel fix is in OpenWrt main and in the 25.12 branch (the same fix by Shi Jiayang). The bridger update for 25.12: [openwrt/openwrt#26484](https://github.com/openwrt/openwrt/pull/26484). A fix in bridger itself: [nbd168/bridger#17](https://github.com/nbd168/bridger/pull/17).
-* **The Overview hanging without internet because of DDNS:** [merged into LuCI](https://github.com/openwrt/luci/pull/9154).
-* **Downloads from GitHub with `uclient-fetch`:** our openwrt/uclient#22 was closed in favour of [openwrt/uclient#20](https://github.com/openwrt/uclient/pull/20) by another author, which took up our review (header lines up to 64 KiB, an error instead of a hang). A download stopped by a signal, for example on a timeout, no longer looks complete: [openwrt/uclient#23](https://github.com/openwrt/uclient/pull/23).
-* **PPPoE.** A kernel fix for the PPPoE session lookup is in OpenWrt 25.12 ([openwrt/openwrt#26994](https://github.com/openwrt/openwrt/pull/26994)). On a firmware update the router ends its PPPoE session properly, so a provider that allows one session does not reject the new login: the netifd fixes of OpenWrt main are proposed for 25.12 in [openwrt/netifd#116](https://github.com/openwrt/netifd/pull/116). No second IPv6 client next to a DHCPv6 interface you set up yourself, which restarted several times a second: [openwrt/openwrt#26998](https://github.com/openwrt/openwrt/pull/26998).
-* **Wi-Fi at 160 MHz:** with automatic channel selection and *Exclude DFS channels*, 5 GHz no longer fails to start where 160 MHz needs DFS channels: [openwrt/openwrt#26996](https://github.com/openwrt/openwrt/pull/26996).
-* **Wi-Fi offloading (WED):** the driver puts received 5 GHz packets back in order when WED does not handle receiving, as on this router. Merged into the mt76 driver ([e65c6a4e5b1e](https://github.com/nbd168/wireless/commit/e65c6a4e5b1e)).
-* **Encrypted DNS (`https-dns-proxy`):** a reload no longer leaves the addresses of removed proxies in the DNS server list: [mossdef-org/https-dns-proxy#14](https://github.com/mossdef-org/https-dns-proxy/pull/14). After a reboot no queries go to the provider's DNS until the proxies start: [mossdef-org/https-dns-proxy#16](https://github.com/mossdef-org/https-dns-proxy/pull/16).
 
 ---
 
@@ -408,13 +387,6 @@ Fixes that matter beyond this build go to the OpenWrt developers. Once one is in
 [BUILDING.md](BUILDING.md): `build.sh`, GitHub Actions, a manual build and changing the configuration.
 
 ---
-
-## <a id="support-the-project"></a>❤️ Support the Project
-
-<div align="center"><table><tr><td align="center">
-<p align="center">If this build is useful to you, you can support its development. Thank you!</p>
-<p align="center"><a href="https://dreyk007.github.io/support/"><img src="https://img.shields.io/badge/Support_the_project-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Support the project" width="248"></a></p>
-</td></tr></table></div>
 
 ## About OpenWrt Project
 

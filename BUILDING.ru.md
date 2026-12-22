@@ -1,3 +1,5 @@
+> **Ветка Vanilla:** Этот документ сохраняет описание оригинальной сборки Dreyk007. Актуальные настройки, пакеты и сборка этой ветки описаны в [VANILLA.md](VANILLA.md). Не используйте исходный механизм обновления для Vanilla.
+
 ### [English](BUILDING.md) · Русский
 
 # Сборка прошивки
@@ -24,19 +26,12 @@ cd openwrt-ax3200
 ./build.sh --ccache   # кэш компилятора в .ccache: следующие сборки перекомпилируют только изменённое
 ```
 
-### Виртуальная сборка и стенд QEMU
-`./build.sh --ccache --qemu` собирает те же пакеты и настройки для цели QEMU `armsr/armv8` (результат в `bin/targets/armsr/armv8/`). `tests/qemu/bench.sh`, запущенный от root, загружает этот образ с имитацией LAN и провайдера и проверяет функции сборки до роутера. Параметры и требования стенда описаны в [`AGENTS.md`](AGENTS.md#qemu-first).
-
 ## Сборка и релиз через GitHub Actions
 Workflow [`.github/workflows/build-ax3200.yml`](.github/workflows/build-ax3200.yml) запускает `build.sh --install-deps` на раннере GitHub (по умолчанию Ubuntu 26.04) и публикует файлы из `bin/targets/mediatek/mt7622/` — те же образы, `sha256sums` и buildinfo, что и при локальной сборке — как релиз GitHub. Запускается только вручную: *Actions → Build AX3200 firmware → Run workflow*. Параметры:
 * **Release tag** — пусто для следующего `v<версия OpenWrt>-ax3200-r<N>`;
 * **Publish as a pre-release** — опубликовать как пре-релиз; роутеры не предлагают пре-релизы как обновление;
 * **Update from LuCI** — `auto`; `reset`, если версию можно установить только без сохранения настроек; `manual`, если её нужно устанавливать вручную (кнопки обновления нет). Для `reset` и `manual` на странице обновления роутера показываются пояснения и, по желанию, ссылка на инструкцию;
-* **`rollback_min`** — самый старый тег релиза, до которого страница обновлений может откатиться (`rollback_min` в `release.json`; по умолчанию `v25.12.6-ax3200-r15`; пусто — поле не пишется, и апдейтер берёт этот же тег);
 * **Runner image** — `ubuntu-26.04` или запасной `ubuntu-24.04`.
-
-**Настройки репозитория** (*Settings → Secrets and variables → Actions*):
-* секрет `FWUPDATE_SIGN_KEY` — ключ, которым подписывается пакет апдейтера в каждом релизе ([`luci-app-fwupdate/README.md`](package/ax3200/luci-app-fwupdate/README.md)); его открытая часть должна быть в `CONFIG_FWUPDATE_PUBKEYS` файла `ax3200.config`. Не задан или не подходит — релиз выходит без пакета, и роутеры остаются на апдейтере из своего образа.
 
 Полная сборка на 4-ядерном раннере занимает около двух часов; исходники (`dl/`) и кэш компилятора (`.ccache`, `build.sh --ccache`) сохраняются между запусками, поэтому следующие сборки идут быстрее. Если сборка упала, её лог прикладывается к запуску как артефакт `build-log`.
 
@@ -46,7 +41,7 @@ gh attestation verify openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s-squashfs-
 gh release verify-asset <тег релиза> openwrt-mediatek-mt7622-xiaomi_redmi-router-ax6s-squashfs-sysupgrade.itb --repo Dreyk007/openwrt-ax3200
 ```
 
-> **Форки:** что форку нужно настроить и поменять (GitHub Actions, настройки репозитория, свои ключи подписи, ссылки в README), описано в [FORKING.ru.md](FORKING.ru.md).
+> В репозитории также лежат собственные CI-workflow OpenWrt (`kernel.yml`, `packages.yml`, `toolchain.yml`, `github-release.yml`, …). Они предназначены для openwrt/openwrt: после включения Actions в форке отключите их (*Actions → workflow → ⋯ → Disable workflow* или `gh workflow disable <файл>`), иначе они будут запускаться на push и на теги `v*`.
 
 ## Ручная сборка
 ```bash
