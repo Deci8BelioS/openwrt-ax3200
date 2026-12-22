@@ -31,7 +31,7 @@ permissions:
   attestations: write
 
 concurrency:
-  group: build-ax3200-vanilla
+  group: build-ax3200-vanilla-25.12.7
   cancel-in-progress: false
 
 defaults:
@@ -41,7 +41,7 @@ defaults:
 jobs:
   build:
     name: Build and validate
-    if: github.ref == 'refs/heads/vanilla'
+    if: github.ref == 'refs/heads/vanilla-25.12.7'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 345
     env:
