@@ -1,6 +1,6 @@
 # Migration validation status
 
-The 25.12.7 / 6.12.122 migration is not yet validated for installation. Historical runtime results below apply only to the earlier firmware. Patch application, build, SDK comparison and runtime tests are pending. Do not treat matching vermagic as proof of ABI compatibility.
+The 25.12.7 / 6.12.122 migration passed build validation and initial owner-run hardware tests on the Redmi AX6S (r15). It is a release candidate, not a certified stable release. Sustained load, upgrade preservation and long-term stability tests remain pending. See the latest validation section below. Historical 25.12.6 results are retained separately. Matching vermagic does not prove ABI compatibility.
 
 # Vanilla branch
 
@@ -12,7 +12,7 @@ The upstream README, UPGRADING and research documents describe the original buil
 
 ## Build and verification
 
-The migration branch `vanilla-25.12.7` is based on Dreyk007's OpenWrt 25.12.7 tree with Linux 6.12.122 and retains the official LuCI revision `5387366`. The packages feed is pinned to `68f46d5`, which already includes htop 3.5.3, iperf3 3.22, nano 9.4, curl 8.23.0, BIND 9.20.31 and c-ares 1.34.9; their old update patches are not carried forward. The ucode Makefile specifies `2026.07.09~b885dd0f-r5`; confirm the final version in the build manifest. The official Footstrap feed includes Spanish translations; the seed selects them explicitly. The rootfs preparation copies the overlay before enabling rc.common services, so cpufreq and luci-themes should be enabled automatically; the CPU governor and its rate limit were confirmed on the second build after reboot.
+The migration branch `vanilla-25.12.7` is based on Dreyk007's OpenWrt 25.12.7 tree with Linux 6.12.122 and retains the official LuCI revision `5387366`. The packages feed is pinned to `68f46d5`, which already includes htop 3.5.3, iperf3 3.22, nano 9.4, curl 8.23.0, BIND 9.20.31 and c-ares 1.34.9; their old update patches are not carried forward. The ucode Makefile specifies `2026.07.09~b885dd0f-r5`; the installed r15 interpreter and core modules were confirmed at this version. The official Footstrap feed includes Spanish translations; the seed selects them explicitly. The rootfs preparation copies the overlay before enabling rc.common services, so cpufreq and luci-themes should be enabled automatically; the CPU governor and its rate limit were confirmed on the second build after reboot.
 
 The manual Build AX3200 Vanilla firmware workflow uses the vanilla-25.12.7 branch, separate release tags, and uploads artifacts by default. Publication is opt-in and pre-release only. The local build script rejects unrecognized changes to the LuCI feed and checks the installed manifest for required and excluded packages. The workflow compares package names and versions with the official manifest when available. It does not prove runtime or binary compatibility. Do not update the patched https-dns-proxy backend, kernel or core networking libraries blindly; use a coherent firmware rebuild. On a test router, run apk update, inspect apk list --upgradeable, and simulate targeted LuCI upgrades before applying them. Use official signed repositories only.
 
@@ -20,7 +20,7 @@ The uHTTPd backports fix self-signed certificate IDs and use P-384 for newly gen
 
 Dropbear tracks the official 25.12 update to 2026.95, including the root authentication fixes. The https-dns-proxy reload backport removes stale proxy entries from the selected dnsmasq instances and preserves entries recorded in the user backup.
 
-Mbed TLS is updated to 3.6.8. The sysupgrade backport keeps edited APK configuration files in backups made with the overlay option. Hostapd retains the fork's Wi-Fi changes and backports the upstream ucode and ubus fixes from 25.12. Its package release is bumped to r10 to identify the resulting build.
+Mbed TLS is updated to 3.6.8. The sysupgrade backport keeps edited APK configuration files in backups made with the overlay option. Hostapd retains the fork's Wi-Fi changes and backports the upstream ucode and ubus fixes from 25.12. The migrated r15 image uses hostapd/wpad release r12.
 
 ## Build performance
 
@@ -63,13 +63,13 @@ The image includes xqled, its LuCI page under System → Internet LED, and Spani
 
 The board no longer creates the stock WAN activity trigger. On upgrade, the first-boot migration removes the unmodified OpenWrt `system.led_wan` rule and preserves customized rules, other LEDs and any existing `/etc/config/xqled_monitor` settings. If a custom rule already uses either Internet LED or a legacy xqled controller is present, xqled stays inactive to avoid competing writers. Resolve that conflict before starting the monitor. On PPPoE, select the actual IPv6 interface in LuCI if netifd exposes it as `wan_6` instead of `wan6`.
 
-The next firmware build and device validation are pending. Confirm the first boot, an upgrade preserving settings, the LED colors, and the behavior after reloading the native LED service.
+The r15 image includes xqled 0.1.7-r1 and its monitor process is running. LED colors, conflict handling and behavior after reloading the native LED service remain to be tested.
 
 ## Initial build (Vanilla)
 
-In GitHub Actions, open Build AX3200 firmware, select vanilla, leave release_tag empty, disable publish_release and enable use_build_cache. GitHub may display the workflow name from the default branch. The workflow produces artifacts, not a stable release. Do not use the inherited updater or Dreyk007's automatic upgrade guide for this branch. The initial build is a test, not authorization to install the firmware.
+In GitHub Actions, open Build AX3200 firmware, select vanilla-25.12.7, leave release_tag empty, disable publish_release and enable use_build_cache. GitHub may display the workflow name from the default branch. The workflow produces artifacts, not a stable release. Do not use the inherited updater or Dreyk007's automatic upgrade guide for this branch. The initial build is a test, not authorization to install the firmware.
 
-Build AX3200 Vanilla firmware is the only workflow defined under `.github/workflows` on `vanilla`. The inherited workflow definitions are archived under `.github/disabled-workflows`. The AX3200 workflow runs a mocked Wi-Fi initialization test before building, including retained settings and entropy failure. Device verification is still required.
+Build AX3200 Vanilla firmware and the independent MT76 validation workflow are the active workflow definitions on `vanilla-25.12.7`. The inherited workflow definitions are archived under `.github/disabled-workflows`. The AX3200 workflow runs a mocked Wi-Fi initialization test before building, including retained settings and entropy failure. Device verification is still required.
 
 The https-dns-proxy reboot fix keeps dnsmasq pointed at the local DoH proxies when the service is enabled. DNS may be temporarily unavailable while the proxies start after a reboot. A disabled service still restores the original DNS settings.
 
@@ -97,3 +97,48 @@ Run 47890301782 (commit 8e6a188, workflow run number 2) generated all images suc
 - Post-reboot resources: 63.2 MiB RAM used, 134.1 MiB available; 4.3 MiB overlay used, 74.9 MiB available; no swap. These are boot-time snapshots, not performance or long-term stability tests.
 
 APK indexes disappear on reboot: run `apk update` before checking for upgrades. An empty list without indexes does not establish that everything is current. Pending checks: Wi-Fi client browsing and all LuCI views after reboot, clean installation and actual key generation, migration of open/disabled APs, long-term stability, HFO/WED performance under traffic, other official modules and the v2 cache. No release has been published, and these tests do not require another build. See [RESEARCH.md](RESEARCH.md#vanilla-validation-on-redmi-ax6s-2026-12-07) for method, results and warnings.
+
+
+## Real hardware validation (2026-12-22, 25.12.7 r15)
+
+**Status: initial hardware validation passed; release candidate.** Owner-provided SSH and kernel diagnostics from a Redmi AX6S were reviewed without direct access to the device. Only anonymized technical results are recorded; raw logs, network addresses, identifiers, wireless names, credentials and private DNS endpoints are deliberately omitted.
+
+### Build provenance
+
+- Tested firmware: `v25.12.7-ax3200-vanilla-r15`, source commit `85b7380782655a618da01757fdfd2a2be9552c41`.
+- [MT76 preparation](https://github.com/Deci8BelioS/openwrt-ax3200/actions/runs/51142468595) and [full firmware build](https://github.com/Deci8BelioS/openwrt-ax3200/actions/runs/51146348403) succeeded.
+- Installed manifest validation: 187 packages. Official target manifest and SDK checksums verified; kernel configuration comparison: 18 allowed differences, zero unexpected.
+- Vermagic: `6.12.122-1-30e4de7b4a725a404b096d4b90611e62`. This is not universal binary ABI certification. No release was published.
+- Runtime: OpenWrt 25.12.7, Linux 6.12.122, GCC 15.3.0, Binutils 2.44; both CPU cores online.
+
+### Runtime observations
+
+| Component | Result |
+| --- | --- |
+| Boot and storage | Root filesystem and UBIFS overlay mounted; 916 good UBI blocks, zero bad or corrupted blocks reported. |
+| Ethernet | Internal switch link 2.5 Gbps full duplex; WAN and connected LAN ports 1 Gbps. |
+| Wi-Fi | Both APs reached forwarding state; 2.4 GHz at 20 MHz and 5 GHz at 80 MHz; both reported 20 dBm. |
+| MT76 | Installed r8 modules; MT7915 ROM/WM/WA build dates 2024-12-19 confirmed in kernel log; MT7622 N9 dated 2022-06-30. |
+| PPE | IPv4 NAT and IPv6 bound flows observed; existing packet/byte counters increased between samples. |
+| WED | MT7915 attached to WED0 version 1; WED1 unused in the observed setup. TX FREE counter advanced by 96; TX MIB remained at 88 during the sampled interval. Coherency counters were zero. Sustained direct TX offload remains unverified. |
+| Packet steering | Mode 2, 128 steering flows; RPS mask 3 on Ethernet and both AP interfaces. NET_RX softirq events observed on both CPUs (approximately 64/36 percent cumulative distribution). |
+| CPU and TCP | schedutil, 437.5–1350 MHz, 10000 us rate limit; BBR and fq_codel active. |
+| Resources | Approximately 237 MiB total usable RAM, 129–130 MiB available, no swap; about 79 MiB overlay available; temperature 50.8 C and CPU idle 90 percent in a short sample. |
+| DNS | dnsmasq forwarding to local DoH proxy; IPv4 and IPv6 resolution succeeded with retained custom provider configuration. Reload/reboot recovery not yet tested on r15. |
+| Services | Dropbear listening on LAN; xqled monitor running; no error/warning/critical service messages in the supplied filtered snapshot. |
+
+Installed package versions confirmed: dnsmasq 2.93-r7, dropbear 2026.95-r2, hostapd-common and wpad-mbedtls 2025.08.26~ca266cc2-r12, https-dns-proxy 2026.10.19-r3, wifi-scripts 1.0-r5, ucode 2026.07.09~b885dd0f-r5, xqled and luci-app-xqled 0.1.7-r1.
+
+### Kernel observations and limitations
+
+No panic, Oops, MT76 firmware reset or NAND corruption was observed in the supplied log (approximately 12 minutes of uptime). Both APs reached forwarding state within 18 seconds and connected physical links within 20 seconds; this does not measure PPPoE establishment time.
+
+The PCIe root port reported an unassigned 8 GiB BAR, but all three MT7915 endpoint BARs were assigned and the radio initialized. PCIe negotiated Gen1 x1. Other boot diagnostics include an invalid PWM pinctrl group, an unexpected PMIC wrapper interrupt, legacy Ethernet DT interrupt names, initial overlay/entropy seed notices and an out-of-tree GPIO module taint. No functional impact was demonstrated; whether these diagnostics are inherited from 25.12.6 remains unverified. Do not change PCIe allocation, IRQ affinity or device tree solely on this evidence.
+
+### Remaining validation
+
+- 24–48 hours of stability monitoring, Ethernet and Wi-Fi throughput under sustained load, and direct WED TX counter progression.
+- DoH reload/reboot recovery, PPPoE reconnection, LED behavior and LuCI views.
+- Fresh-install key generation, sysupgrade preservation (including open/disabled APs), and targeted APK upgrade/official module compatibility on 25.12.7.
+
+No firmware change is required by the observations so far. These tests are not a guarantee of long-term stability, universal ABI compatibility or absence of regressions.
