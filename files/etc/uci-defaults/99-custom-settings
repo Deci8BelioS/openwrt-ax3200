@@ -26,10 +26,10 @@ if [ -n "${RELEASE:-}" ] && ! grep -q "^OPENWRT_RELEASE=.* ${RELEASE#v*-}\"$" /u
 	sed -i "s/^OPENWRT_RELEASE=\"\(.*\)\"$/OPENWRT_RELEASE=\"\1 ${RELEASE#v*-}\"/" /usr/lib/os-release
 fi
 
-# Dropbear rejects root key login if authorized_keys is group/world writable.
+# Dropbear rejects root key login if its directory or authorized_keys is group/world writable.
 # Run before the fresh-config guard so retained configurations are protected too.
 if [ -f /etc/dropbear/authorized_keys ]; then
-	chmod go-w /etc/dropbear/authorized_keys
+	chmod go-w /etc/dropbear /etc/dropbear/authorized_keys
 fi
 
 # Do not migrate or replace user settings on a retained/restored configuration.
