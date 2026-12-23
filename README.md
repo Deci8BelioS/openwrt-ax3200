@@ -1,6 +1,6 @@
 # OpenWrt Vanilla 25.12.7 — Xiaomi AX3200 / Redmi AX6S
 
-Migration branch `vanilla-25.12.7`, Linux 6.12.122. **Not yet validated for installation.** No new firmware release is available from this branch. See [VANILLA.md](VANILLA.md) for current settings, build and validation status. The historical Dreyk007 documentation below is not an installation guide for this branch.
+Migration branch `vanilla-25.12.7`, Linux 6.12.122. **Successfully built, installed and tested on a Xiaomi Redmi AX6S (r15).** Initial hardware validation confirms boot, Wi-Fi (2.4/5 GHz), PPPoE, DNS, PPE hardware offloading and WED activity; more than three hours of operation and a scheduled Wi-Fi restart were observed. **Long-term stability, maximum throughput and sysupgrade preservation remain to be validated.** No new firmware release has been published from this branch. See [VANILLA.md](VANILLA.md) for build details, test evidence and remaining checks. The historical Dreyk007 documentation below is not an installation guide for this branch.
 
 ---
 
