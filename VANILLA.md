@@ -142,3 +142,7 @@ The PCIe root port reported an unassigned 8 GiB BAR, but all three MT7915 endpoi
 - Fresh-install key generation, sysupgrade preservation (including open/disabled APs), and targeted APK upgrade/official module compatibility on 25.12.7.
 
 No firmware change is required by the observations so far. These tests are not a guarantee of long-term stability, universal ABI compatibility or absence of regressions.
+
+## Official feed refresh (2026-12-23)
+
+The next build uses pinned official 25.12 feed heads: packages `36e6781`, LuCI `4131bc4`, routing `bb98454`; telephony and video are unchanged. Nano is 9.4-r2 and uboot-tools (including fit-check-sign) is 2025.10-r3, matching the upstream Makefile. The upstream feed diffs do not touch the files targeted by the existing LuCI package-manager estimate and https-dns-proxy patches. Pins preserve reproducibility; future upstream changes require another reviewed refresh. Official signed APK repositories and protection policy are unchanged. Build and runtime validation remain pending.
