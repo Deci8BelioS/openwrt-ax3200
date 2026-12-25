@@ -146,3 +146,7 @@ No firmware change is required by the observations so far. These tests are not a
 ## Official feed refresh (2026-12-23)
 
 The next build uses pinned official 25.12 feed heads: packages `36e6781`, LuCI `4131bc4`, routing `bb98454`; telephony and video are unchanged. Nano is 9.4-r2 and uboot-tools (including fit-check-sign) is 2025.10-r3, matching the upstream Makefile. The upstream feed diffs do not touch the files targeted by the existing LuCI package-manager estimate and https-dns-proxy patches. Pins preserve reproducibility; future upstream changes require another reviewed refresh. Official signed APK repositories and protection policy are unchanged. Build and runtime validation remain pending.
+
+## LuCI refresh (2026-12-25)
+
+Pin official OpenWrt 25.12 LuCI to `796b9c6`, including interface and port descriptions and attended sysupgrade permission and HTML rendering fixes. Other feed pins, MT76 r9 and kernel patches are unchanged. The upstream changes do not touch the custom package-manager patch target. Full build and runtime validation of this refresh remain pending.
