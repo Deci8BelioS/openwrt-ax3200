@@ -227,6 +227,7 @@ for pkg in xqled luci-app-xqled luci-i18n-xqled-es luci-i18n-xqled-ru; do
         exit 1
     fi
 done
+python3 .github/scripts/check-config.py seed "$CONFIG_SEED" .config --except CONFIG_CCACHE
 success "Configuration applied successfully."
 phase_done "Configuration"
 

@@ -150,3 +150,7 @@ The next build uses pinned official 25.12 feed heads: packages `36e6781`, LuCI `
 ## LuCI refresh (2026-12-25)
 
 Pin official OpenWrt 25.12 LuCI to `796b9c6`, including interface and port descriptions and attended sysupgrade permission and HTML rendering fixes. Other feed pins, MT76 r9 and kernel patches are unchanged. The upstream changes do not touch the custom package-manager patch target. Full build and runtime validation of this refresh remain pending.
+
+## AX3200 upstream fixes (2026-12-26)
+
+Backport Dreyk007 commits `180e2d8`, `cfb2127`, `6e65dd5`, `b7464f8`, `58d3600`, `a55efd8`, and seed validation from `6335669`. Keep existing strict official SDK kernel configuration comparison. wifi-scripts is 1.0-r6. DoH cleanup and NTP defaults remain behind the Vanilla fresh-config guard; retained user configurations are not migrated. No tuning or fwupdate changes. Build and runtime validation pending.
