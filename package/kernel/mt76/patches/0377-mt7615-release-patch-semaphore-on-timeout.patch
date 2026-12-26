@@ -1,6 +1,6 @@
 From 052bcb6ea466a5091ea809c88e38ff03c2ddf0cc Mon Sep 17 00:00:00 2001
 From: Francesco Palmarini <palmarini@unive.it>
-Date: Sun, 25 Oct 2026 12:32:32 GMT
+Date: Sun, 25 Oct 2026 12:32:32 +0000
 Subject: [PATCH] wifi: mt76: mt7615: release patch semaphore on timeout
 
 If the PATCH_SEM_CONTROL reply gets lost, the rom may still have granted
@@ -11,9 +11,12 @@ it again.
 Signed-off-by: Francesco Palmarini <palmarini@unive.it>
 Link: https://patch.msgid.link/20261025-mt7622-patch-sem-v1-2-e16e31c1face@unive.it
 Signed-off-by: Felix Fietkau <nbd@nbd.name>
-(cherry picked from commit 052bcb6ea466a5091ea809c88e38ff03c2ddf0cc)
 ---
+ mt7615/mcu.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
 diff --git a/mt7615/mcu.c b/mt7615/mcu.c
+index c5e2eb52..3b94adc8 100644
 --- a/mt7615/mcu.c
 +++ b/mt7615/mcu.c
 @@ -1272,6 +1272,10 @@ static int mt7615_load_patch(struct mt7615_dev *dev, u32 addr, const char *name)
@@ -27,3 +30,6 @@ diff --git a/mt7615/mcu.c b/mt7615/mcu.c
  	default:
  		dev_err(dev->mt76.dev, "Failed to get patch semaphore\n");
  		ret = -EAGAIN;
+-- 
+2.53.0
+

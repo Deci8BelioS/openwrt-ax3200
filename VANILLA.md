@@ -154,3 +154,7 @@ Pin official OpenWrt 25.12 LuCI to `796b9c6`, including interface and port descr
 ## AX3200 upstream fixes (2026-12-26)
 
 Backport Dreyk007 commits `180e2d8`, `cfb2127`, `6e65dd5`, `b7464f8`, `58d3600`, `a55efd8`, and seed validation from `6335669`. Keep existing strict official SDK kernel configuration comparison. wifi-scripts is 1.0-r6. DoH cleanup and NTP defaults remain behind the Vanilla fresh-config guard; retained user configurations are not migrated. No tuning or fwupdate changes. Build and runtime validation pending.
+
+### 2026-12-26: Dreyk MT76 and roaming backports
+
+Imported Dreyk007 b2973b7 MT76 series in its original order, replacing the four r9 patches with their matching upstream commits (0377/0378/0379/0381), not duplicating them. MT76 r10 retains the source and custom firmware. Added the three flowtable/mac80211 patches from 856d4f7 and regulatory wait from 8211f04 (wifi-scripts r7). Existing kernel config checker retained. Build and hardware validation pending.

@@ -1,7 +1,8 @@
 From 7311c39c7bf054f990ba7cad37ae4b9c92f5fd3a Mon Sep 17 00:00:00 2001
 From: Maoyi Xie <maoyixie.tju@gmail.com>
-Date: Wed, 02 Dec 2026 01:01:29 GMT
-Subject: [PATCH] wifi: mt76: mt7915: fix out-of-bounds read in mt7915_mac_add_txs
+Date: Wed, 2 Dec 2026 09:01:29 +0800
+Subject: [PATCH] wifi: mt76: mt7915: fix out-of-bounds read in
+ mt7915_mac_add_txs
 
 mt7915_queue_rx_skb() walks the TXS entries up to skb->len. A frame of
 several DMA buffers is not linear, so skb->data only covers
@@ -18,9 +19,12 @@ Fixes: 3de4cb175656 ("mt76: mt7915: add support for tx status reporting")
 Signed-off-by: Maoyi Xie <maoyixie.tju@gmail.com>
 Link: https://patch.msgid.link/20261202010130.442099-3-maoyixie.tju@gmail.com
 Signed-off-by: Felix Fietkau <nbd@nbd.name>
-(cherry picked from commit 7311c39c7bf054f990ba7cad37ae4b9c92f5fd3a)
 ---
+ mt7915/mac.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 diff --git a/mt7915/mac.c b/mt7915/mac.c
+index c013c9c4..61c9c8ef 100644
 --- a/mt7915/mac.c
 +++ b/mt7915/mac.c
 @@ -1061,7 +1061,7 @@ void mt7915_queue_rx_skb(struct mt76_dev *mdev, enum mt76_rxq_id q,
@@ -32,3 +36,6 @@ diff --git a/mt7915/mac.c b/mt7915/mac.c
  	enum rx_pkt_type type;
  
  	type = le32_get_bits(rxd[0], MT_RXD0_PKT_TYPE);
+-- 
+2.53.0
+
