@@ -158,3 +158,7 @@ Backport Dreyk007 commits `180e2d8`, `cfb2127`, `6e65dd5`, `b7464f8`, `58d3600`,
 ### 2026-12-26: Dreyk MT76 and roaming backports
 
 Imported Dreyk007 b2973b7 MT76 series in its original order, replacing the four r9 patches with their matching upstream commits (0377/0378/0379/0381), not duplicating them. MT76 r10 retains the source and custom firmware. Added the three flowtable/mac80211 patches from 856d4f7 and regulatory wait from 8211f04 (wifi-scripts r7). Existing kernel config checker retained. Build and hardware validation pending.
+
+### MediaTek Ethernet maintenance
+
+Backport SDK 25.12 fixes 63135ab9627eaad34898e899567c6383c5f17aea (spurious MDIO timeout) and 247c94692e87cc67fca6d785f99e79844939f505 (PPE MIB cache enable mask). MT7622 supports PPE accounting. No MT76, WED, tuning or configuration changes. Reviewed against Linux 6.12.122 and selected existing backports; full patch application, build and hardware validation remain pending.
