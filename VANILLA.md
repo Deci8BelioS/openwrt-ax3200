@@ -224,3 +224,7 @@ Pin official OpenWrt 25.12 LuCI to `1d5ca2b` (`26.363.61380`), 28 commits after 
 - no more "null" text in dialogs, and translation updates.
 
 Other feed pins, package selection, MT76 and kernel patches are unchanged. No LuCI Makefile changed in this range. The custom package-manager patch applies cleanly and its target file is unchanged upstream. Full build and runtime validation of this refresh remain pending.
+
+## U-Boot environment check (2026-12-30)
+
+Import `916763f3` from Dreyk007's `xq-25.12`. `bootcount` now leaves a damaged or unreadable U-Boot environment alone, checks every value it writes, and logs `nvram verified` only when all eight values are confirmed. Before, it could overwrite a damaged environment with built-in defaults. On a healthy environment it behaves as before. Upstream tested it in QEMU with mocked tools; it has not been booted on the AX3200 yet.
