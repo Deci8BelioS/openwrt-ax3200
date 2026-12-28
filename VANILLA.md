@@ -162,3 +162,5 @@ Imported Dreyk007 b2973b7 MT76 series in its original order, replacing the four 
 ### MediaTek Ethernet maintenance
 
 Backport SDK 25.12 fixes 63135ab9627eaad34898e899567c6383c5f17aea (spurious MDIO timeout) and 247c94692e87cc67fca6d785f99e79844939f505 (PPE MIB cache enable mask). MT7622 supports PPE accounting. No MT76, WED, tuning or configuration changes. Reviewed against Linux 6.12.122 and selected existing backports; full patch application, build and hardware validation remain pending.
+
+Backport MediaTek SDK VLAN deletion fix e149e7a8be6ac45566db9334524d14d60963d873 for MT7530/MT7531 (preserve FID_BRIDGED). Existing 722-series backports do not duplicate this change. SDK nft_flow_offload reference-release patch 9ecee5eb348957e6220cfe119bff71134bd1fcbe is intentionally excluded because Linux 6.12.122 transfers or releases route references in flow_offload_fill_route(). Build and hardware validation pending.
