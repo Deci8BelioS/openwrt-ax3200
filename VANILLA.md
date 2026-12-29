@@ -176,7 +176,7 @@ Only anonymized technical observations are retained here. Network addresses, MAC
 
 | Component | Result |
 | --- | --- |
-| Boot and storage | Linux booted and mounted the root filesystem and UBIFS overlay. UBI reported 916 good physical erase blocks and zero bad or corrupted blocks. |
+| Boot and storage | The read-only SquashFS root and UBIFS overlay mounted. The log also reports a null-UUID overlayfs fallback and a legacy warning about using mtdblock on NAND; neither is shown preventing startup. |
 | MT7531 / DSA | WAN and LAN1–LAN3 PHYs were detected with the MediaTek MT7531 PHY driver. The log reports `DSA: tree 0 setup`. |
 | CPU-to-switch link | Fixed link established at 2.5 Gbps full duplex. |
 | Ethernet ports | WAN and LAN1 negotiated at 1 Gbps full duplex. LAN3 reported 10 Mbps while the connected mini PC was powered off with Wake-on-LAN available; this is not treated as evidence of a switch defect. Recheck link negotiation after the PC wakes. No active LAN2 link was established in the captured interval. |
@@ -191,7 +191,7 @@ Only anonymized technical observations are retained here. Network addresses, MAC
 - The Ethernet driver reports the legacy Device Tree warning `missing interrupt-names`. The MAC and switch nevertheless initialize and establish the 2.5 Gbps link. Review the binding/DT warning separately rather than changing the switch driver based on this log alone.
 - PCIe reports an unassigned large root-port BAR, while the MT7915 endpoint BARs are assigned and the wireless device initializes. No PCIe change is justified by this observation alone.
 - The temporary `No default route present` messages from odhcpd precede successful PPPoE establishment and the WAN-online event.
-- No kernel panic, Oops, MT76 firmware reset, NAND bad-block report or MDIO timeout was observed in the supplied capture.
+- No kernel panic, Oops, MT76 firmware reset, explicit NAND I/O failure or MDIO timeout was observed in the supplied capture. The overlayfs and mtdblock warnings should still be tracked separately.
 
 ### What this test does not establish
 
