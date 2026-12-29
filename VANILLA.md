@@ -1,6 +1,6 @@
 # Migration validation status
 
-The 25.12.7 / 6.12.122 migration passed build validation and initial owner-run hardware tests on the Redmi AX6S (r15). It is a release candidate, not a certified stable release. Sustained load, upgrade preservation and long-term stability tests remain pending. See the latest validation section below. Historical 25.12.6 results are retained separately. Matching vermagic does not prove ABI compatibility.
+The 25.12.7 / Linux 6.12.122 branch has passed build validation and initial owner-run hardware checks on r15 and R20. R20 (2026-12-28) adds a successful boot and basic network-connectivity smoke test with the latest MediaTek Ethernet and MT76 backports. The branch remains a release candidate, not a certified stable release: VLAN functional tests, PPE accounting, sustained load, upgrade preservation and long-term stability remain pending. See the R20 validation section below. Historical 25.12.6 results are retained separately. Matching vermagic does not prove ABI compatibility.
 
 # Vanilla branch
 
@@ -145,22 +145,64 @@ No firmware change is required by the observations so far. These tests are not a
 
 ## Official feed refresh (2026-12-23)
 
-The next build uses pinned official 25.12 feed heads: packages `36e6781`, LuCI `4131bc4`, routing `bb98454`; telephony and video are unchanged. Nano is 9.4-r2 and uboot-tools (including fit-check-sign) is 2025.10-r3, matching the upstream Makefile. The upstream feed diffs do not touch the files targeted by the existing LuCI package-manager estimate and https-dns-proxy patches. Pins preserve reproducibility; future upstream changes require another reviewed refresh. Official signed APK repositories and protection policy are unchanged. Build and runtime validation remain pending.
+The next build uses pinned official 25.12 feed heads: packages `36e6781`, LuCI `4131bc4`, routing `bb98454`; telephony and video are unchanged. Nano is 9.4-r2 and uboot-tools (including fit-check-sign) is 2025.10-r3, matching the upstream Makefile. The upstream feed diffs do not touch the files targeted by the existing LuCI package-manager estimate and https-dns-proxy patches. Pins preserve reproducibility; future upstream changes require another reviewed refresh. Official signed APK repositories and protection policy are unchanged. The R20 image built successfully with these pins and completed its initial boot; repository transactions and package-upgrade behavior still require separate testing.
 
 ## LuCI refresh (2026-12-25)
 
-Pin official OpenWrt 25.12 LuCI to `796b9c6`, including interface and port descriptions and attended sysupgrade permission and HTML rendering fixes. Other feed pins, MT76 r9 and kernel patches are unchanged. The upstream changes do not touch the custom package-manager patch target. Full build and runtime validation of this refresh remain pending.
+Pin official OpenWrt 25.12 LuCI to `796b9c6`, including interface and port descriptions and attended sysupgrade permission and HTML rendering fixes. Other feed pins, MT76 r9 and kernel patches are unchanged. The upstream changes do not touch the custom package-manager patch target. R20 built successfully and the supplied log records a successful LuCI login; broader LuCI page and upgrade testing remains pending.
 
 ## AX3200 upstream fixes (2026-12-26)
 
-Backport Dreyk007 commits `180e2d8`, `cfb2127`, `6e65dd5`, `b7464f8`, `58d3600`, `a55efd8`, and seed validation from `6335669`. Keep existing strict official SDK kernel configuration comparison. wifi-scripts is 1.0-r6. DoH cleanup and NTP defaults remain behind the Vanilla fresh-config guard; retained user configurations are not migrated. No tuning or fwupdate changes. Build and runtime validation pending.
+Backport Dreyk007 commits `180e2d8`, `cfb2127`, `6e65dd5`, `b7464f8`, `58d3600`, `a55efd8`, and seed validation from `6335669`. Keep existing strict official SDK kernel configuration comparison. wifi-scripts is 1.0-r6. DoH cleanup and NTP defaults remain behind the Vanilla fresh-config guard; retained user configurations are not migrated. No tuning or fwupdate changes. Included in the successful R20 build; initial boot checks passed, while Wi-Fi performance, roaming and long-term runtime validation remain pending.
 
 ### 2026-12-26: Dreyk MT76 and roaming backports
 
-Imported Dreyk007 b2973b7 MT76 series in its original order, replacing the four r9 patches with their matching upstream commits (0377/0378/0379/0381), not duplicating them. MT76 r10 retains the source and custom firmware. Added the three flowtable/mac80211 patches from 856d4f7 and regulatory wait from 8211f04 (wifi-scripts r7). Existing kernel config checker retained. Build and hardware validation pending.
+Imported Dreyk007 b2973b7 MT76 series in its original order, replacing the four r9 patches with their matching upstream commits (0377/0378/0379/0381), not duplicating them. MT76 r10 retains the source and custom firmware. Added the three flowtable/mac80211 patches from 856d4f7 and regulatory wait from 8211f04 (wifi-scripts r7). Existing kernel config checker retained. Included in R20: the supplied kernel log confirms MT7622 and MT7915 radio initialization and both APs reaching AP-ENABLED. Roaming, forwarding-path behavior and sustained Wi-Fi throughput still require explicit tests.
 
 ### MediaTek Ethernet maintenance
 
-Backport SDK 25.12 fixes 63135ab9627eaad34898e899567c6383c5f17aea (spurious MDIO timeout) and 247c94692e87cc67fca6d785f99e79844939f505 (PPE MIB cache enable mask). MT7622 supports PPE accounting. No MT76, WED, tuning or configuration changes. Reviewed against Linux 6.12.122 and selected existing backports; full patch application, build and hardware validation remain pending.
+Backport SDK 25.12 fixes 63135ab9627eaad34898e899567c6383c5f17aea (spurious MDIO timeout) and 247c94692e87cc67fca6d785f99e79844939f505 (PPE MIB cache enable mask). MT7622 supports PPE accounting. No MT76, WED, tuning or configuration changes. Reviewed against Linux 6.12.122 and selected existing backports. R20 builds and boots with these patches; its supplied log shows successful Ethernet MAC/switch initialization and DSA setup, with no MDIO timeout observed. MDIO stress behavior and PPE MIB accounting have not yet been measured.
 
-Backport MediaTek SDK VLAN deletion fix e149e7a8be6ac45566db9334524d14d60963d873 for MT7530/MT7531 (preserve FID_BRIDGED). Existing 722-series backports do not duplicate this change. SDK nft_flow_offload reference-release patch 9ecee5eb348957e6220cfe119bff71134bd1fcbe is intentionally excluded because Linux 6.12.122 transfers or releases route references in flow_offload_fill_route(). Build and hardware validation pending.
+Backport MediaTek SDK VLAN deletion fix e149e7a8be6ac45566db9334524d14d60963d873 for MT7530/MT7531 (preserve FID_BRIDGED). Existing 722-series backports do not duplicate this change. SDK nft_flow_offload reference-release patch 9ecee5eb348957e6220cfe119bff71134bd1fcbe is intentionally excluded because Linux 6.12.122 transfers or releases route references in flow_offload_fill_route(). The VLAN FID backport is included in R20, but VLAN deletion and reconfiguration have not yet been exercised on hardware.
+
+
+## R20 hardware smoke test (2026-12-28)
+
+**Status: build and initial boot/network smoke test passed; functional switch and performance validation remain in progress.** The owner supplied the system log from the R20 image. The repository build workflow completed successfully for source commit `242a3d99078aa06437c1af630f82208a4b74b13f` ([GitHub Actions run 20](https://github.com/Deci8BelioS/openwrt-ax3200/actions/runs/52367203081)). The kernel build timestamp in the log matches that commit's build window. The log identifies Linux 6.12.122, GCC 15.3.0 and the Xiaomi Redmi Router AX6S device target. The device was not accessed directly by an agent.
+
+Only anonymized technical observations are retained here. Network addresses, MAC addresses, hostnames, client names, PPPoE/session identifiers, SSIDs, credentials and DNS server addresses from the supplied log are deliberately omitted.
+
+### Runtime observations
+
+| Component | Result |
+| --- | --- |
+| Boot and storage | Linux booted and mounted the root filesystem and UBIFS overlay. UBI reported 916 good physical erase blocks and zero bad or corrupted blocks. |
+| MT7531 / DSA | WAN and LAN1–LAN3 PHYs were detected with the MediaTek MT7531 PHY driver. The log reports `DSA: tree 0 setup`. |
+| CPU-to-switch link | Fixed link established at 2.5 Gbps full duplex. |
+| Ethernet ports | WAN and LAN1 negotiated at 1 Gbps full duplex. LAN3 reported 10 Mbps while the connected mini PC was powered off with Wake-on-LAN available; this is not treated as evidence of a switch defect. Recheck link negotiation after the PC wakes. No active LAN2 link was established in the captured interval. |
+| WAN | The configured VLAN link came up; PPPoE authentication succeeded, WAN became operational and the Internet status monitor reported online. |
+| Wi-Fi | MT7622 and MT7915 devices initialized; firmware components were loaded and both 2.4 GHz and 5 GHz AP interfaces reached `AP-ENABLED`. |
+| Management | The log records successful LuCI and SSH authentication. Credentials and client identifiers are not retained. |
+| MDIO | No `MDIO timeout` message appears in the supplied boot log. This confirms only the observed initialization period, not stress or long-duration behavior. |
+
+### Diagnostics and interpretation
+
+- The boot log reports an invalid MT7622 PWM pinctrl group and an unexpected PMIC wrapper interrupt. Neither is shown to prevent boot or networking; they are not evidence of an MT7531/DSA failure.
+- The Ethernet driver reports the legacy Device Tree warning `missing interrupt-names`. The MAC and switch nevertheless initialize and establish the 2.5 Gbps link. Review the binding/DT warning separately rather than changing the switch driver based on this log alone.
+- PCIe reports an unassigned large root-port BAR, while the MT7915 endpoint BARs are assigned and the wireless device initializes. No PCIe change is justified by this observation alone.
+- The temporary `No default route present` messages from odhcpd precede successful PPPoE establishment and the WAN-online event.
+- No kernel panic, Oops, MT76 firmware reset, NAND bad-block report or MDIO timeout was observed in the supplied capture.
+
+### What this test does not establish
+
+The log does not exercise hardware VLAN deletion, so it cannot validate the MT7530/MT7531 `FID_BRIDGED` fix functionally. It also contains no PPE MIB counter sampling or throughput measurements, so the MIB-cache backport and hardware flow-offload performance remain unverified. DSA setup is confirmed, but advanced VLAN behavior, sustained traffic, roaming and long-term stability are not certified.
+
+### Remaining R20 validation
+
+- Create, modify and delete bridge VLAN entries; inspect `bridge vlan show` and verify connectivity after each change.
+- Sample PPE MIB/accounting counters during sustained traffic and measure WAN/LAN throughput.
+- Wake the mini PC and confirm LAN3 renegotiates at the expected speed; test Wake-on-LAN itself.
+- Exercise concurrent Ethernet and Wi-Fi traffic, client roaming, PPPoE reconnect and MDIO operation under load.
+- Continue long-duration stability and upgrade-preservation testing before treating the branch as stable.
+
+No firmware change is indicated by the R20 boot log alone. These initial results are a smoke test, not a guarantee of long-term stability, complete VLAN correctness or universal binary ABI compatibility.
