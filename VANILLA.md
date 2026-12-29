@@ -179,7 +179,7 @@ Only anonymized technical observations are retained here. Network addresses, MAC
 | Boot and storage | The read-only SquashFS root and UBIFS overlay mounted. The log also reports a null-UUID overlayfs fallback and a legacy warning about using mtdblock on NAND; neither is shown preventing startup. |
 | MT7531 / DSA | WAN and LAN1–LAN3 PHYs were detected with the MediaTek MT7531 PHY driver. The log reports `DSA: tree 0 setup`. |
 | CPU-to-switch link | Fixed link established at 2.5 Gbps full duplex. |
-| Ethernet ports | WAN and LAN1 negotiated at 1 Gbps full duplex. LAN3 reported 10 Mbps while the connected mini PC was powered off with Wake-on-LAN available; this is not treated as evidence of a switch defect. Recheck link negotiation after the PC wakes. No active LAN2 link was established in the captured interval. |
+| Ethernet ports | WAN and LAN1 negotiated at 1 Gbps full duplex. LAN3 reported 10 Mbps in the captured state; this single observation does not establish a switch fault. Recheck negotiation with the peer active and the cable verified. No active LAN2 link was established in the captured interval. |
 | WAN | The configured VLAN link came up; PPPoE authentication succeeded, WAN became operational and the Internet status monitor reported online. |
 | Wi-Fi | MT7622 and MT7915 devices initialized; firmware components were loaded and both 2.4 GHz and 5 GHz AP interfaces reached `AP-ENABLED`. |
 | Management | The log records successful LuCI and SSH authentication. Credentials and client identifiers are not retained. |
@@ -201,7 +201,7 @@ The log does not exercise hardware VLAN deletion, so it cannot validate the MT75
 
 - Create, modify and delete bridge VLAN entries; inspect `bridge vlan show` and verify connectivity after each change.
 - Sample PPE MIB/accounting counters during sustained traffic and measure WAN/LAN throughput.
-- Wake the mini PC and confirm LAN3 renegotiates at the expected speed; test Wake-on-LAN itself.
+- Activate the LAN3 peer and confirm that the port renegotiates at the expected speed.
 - Exercise concurrent Ethernet and Wi-Fi traffic, client roaming, PPPoE reconnect and MDIO operation under load.
 - Continue long-duration stability and upgrade-preservation testing before treating the branch as stable.
 
