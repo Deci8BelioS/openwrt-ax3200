@@ -213,3 +213,14 @@ The log does not exercise hardware VLAN deletion, so it cannot validate the MT75
 - Continue long-duration stability and upgrade-preservation testing before treating the branch as stable.
 
 No firmware change is indicated by the R20 boot log alone. These initial results are a smoke test, not a guarantee of long-term stability, complete VLAN correctness or universal binary ABI compatibility.
+
+## LuCI refresh (2026-12-30)
+
+Pin official OpenWrt 25.12 LuCI to `1d5ca2b` (`26.363.61380`), 28 commits after `796b9c6`. For the packages in the image this brings:
+
+- session tokens derived from `/dev/urandom`, and a login that tries every session cookie of the same name;
+- escaped host names in the firewall rule tooltips, and escaped names in the iptables status view;
+- form checks against section names already in use, and no DHCP section name clash;
+- no more "null" text in dialogs, and translation updates.
+
+Other feed pins, package selection, MT76 and kernel patches are unchanged. No LuCI Makefile changed in this range. The custom package-manager patch applies cleanly and its target file is unchanged upstream. Full build and runtime validation of this refresh remain pending.
