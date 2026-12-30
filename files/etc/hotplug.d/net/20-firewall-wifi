@@ -5,6 +5,8 @@
 # flowtable fast path. Reload the firewall once the new interface is bridged, if it is missing.
 
 [ "$ACTION" = add ] || exit 0
+# Temporary interfaces of a Wi-Fi scan (tmp.<radio>) never join the bridge or the flowtable
+case "$INTERFACE" in tmp.*) exit 0 ;; esac
 [ -d "/sys/class/net/$INTERFACE/phy80211" ] || exit 0
 /etc/init.d/firewall enabled || exit 0
 
@@ -17,6 +19,8 @@
 	done
 	# the other interfaces of the same wifi up come up meanwhile; one reload adds them all
 	sleep 3
+	# the interface may be gone again by now
+	[ -e "/sys/class/net/$INTERFACE" ] || exit 0
 	lock /var/lock/firewall-wifi
 	if ft=$(nft list flowtable inet fw4 ft 2>/dev/null) &&
 	   ! echo "$ft" | grep -q "\"$INTERFACE\""; then

@@ -53,6 +53,13 @@ Fresh installs and factory resets only: the original 2.4 GHz HT20/channel 1 and 
 
 Preinit checks for the sysupgrade configuration archive and existing wireless/ax3200 configuration before restore and wifi generation. Only a fresh-config marker permits 77_wireless and the custom UCI defaults to run. A sysupgrade preserving settings, including from official OpenWrt, skips these defaults; even intentionally open/disabled APs are retained. Existing configurations retain their firewall, DNS, channels and other UCI settings. The existing theme registration service may register available themes and fall back only when the selected theme is missing. New standalone services may use their shipped defaults if no prior config exists. The retained, customized Wi-Fi configuration was observed on the second build; clean-install password generation and deliberately open/disabled AP migration still need separate device tests. Do not flash without a backup and explicit approval.
 
+The Wi-Fi flowtable hotplug script ignores the temporary `tmp.*` interfaces
+that a Wi-Fi scan creates, and interfaces that are gone before the check.
+Each scan used to cause a needless firewall reload about 33 seconds later.
+The change was tested on the AX3200 on 2026-12-30: a scan in LuCI no longer
+reloads the firewall, and after `wifi down` and `wifi up` both `wl0-ap0` and
+`wl1-ap0` are back in the flowtable.
+
 ## Internet LED
 
 The firmware includes the xqled APK signing key at `/etc/apk/keys/xqled.pem`. LuCI can install signed APKs from xqled releases starting with `v0.1.6`. Install the backend before the LuCI app and its translations. On an existing firmware build, copy the public key from the xqled repository to that path before installing the signed APKs.
