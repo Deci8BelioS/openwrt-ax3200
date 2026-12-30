@@ -241,3 +241,9 @@ A clean installation with the image's own settings gets the same result as befor
 ## Automatic channel without radar channels (2026-12-30)
 
 Import `995111dc` from Dreyk007's `xq-25.12`. When automatic selection may not use radar channels, the width fallback no longer counts blocks that contain them. Before, the radio could stay down in countries where only a narrower width was possible. In Spain, channels 36-48 allow 80 MHz without radar, so nothing changes. `hostapd.uc` is identical to that commit; not built or tested on the AX3200 yet.
+
+## WNM-Sleep without the extra key exchange (2026-12-30)
+
+Import `8df7639f` from Dreyk007's `xq-25.12`. The 5 GHz network no longer sets `wnm_sleep_mode_no_keys`, so a phone that wakes up gets the group key in the answer instead of a separate handshake that could end in a disconnect. WNM-Sleep itself stays on.
+
+At the owner's request this also applies to kept configurations, as upstream does: the option is removed once from `default_radio0` and `default_radio1`, unless `wpa_disable_eapol_key_retries` is on. This is a deliberate exception to the rule that kept settings stay untouched. Networks with other section names are left alone. Checked with a mocked `uci`; not booted on the AX3200 yet.
