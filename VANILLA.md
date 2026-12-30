@@ -1,6 +1,6 @@
 # Migration validation status
 
-The 25.12.7 / Linux 6.12.122 branch has passed build validation and initial owner-run hardware checks on r15 and R20. R20 (2026-12-28) adds a successful boot and basic network-connectivity smoke test with the latest MediaTek Ethernet and MT76 backports. The branch remains a release candidate, not a certified stable release: VLAN functional tests, PPE accounting, sustained load, upgrade preservation and long-term stability remain pending. See the R20 validation section below. Historical 25.12.6 results are retained separately. Matching vermagic does not prove ABI compatibility.
+The 25.12.7 / Linux 6.12.122 branch has passed build validation and initial owner-run hardware checks on r15, R20 and R21. R20 (2026-12-28) adds a successful boot and basic network-connectivity smoke test with the latest MediaTek Ethernet and MT76 backports. The branch remains a release candidate, not a certified stable release: VLAN functional tests, PPE accounting, sustained load, upgrade preservation and long-term stability remain pending. R21 (2026-12-30) builds and boots with the changes of that day. See the R20 and R21 validation sections below. Historical 25.12.6 results are retained separately. Matching vermagic does not prove ABI compatibility.
 
 # Vanilla branch
 
@@ -223,11 +223,11 @@ Pin official OpenWrt 25.12 LuCI to `1d5ca2b` (`26.363.61380`), 28 commits after 
 - form checks against section names already in use, and no DHCP section name clash;
 - no more "null" text in dialogs, and translation updates.
 
-Other feed pins, package selection, MT76 and kernel patches are unchanged. No LuCI Makefile changed in this range. The custom package-manager patch applies cleanly and its target file is unchanged upstream. Full build and runtime validation of this refresh remain pending.
+Other feed pins, package selection, MT76 and kernel patches are unchanged. No LuCI Makefile changed in this range. The custom package-manager patch applies cleanly and its target file is unchanged upstream. R21 builds with this pin and its log records a successful LuCI login; broader page testing remains pending.
 
 ## U-Boot environment check (2026-12-30)
 
-Import `916763f3` from Dreyk007's `xq-25.12`. `bootcount` now leaves a damaged or unreadable U-Boot environment alone, checks every value it writes, and logs `nvram verified` only when all eight values are confirmed. Before, it could overwrite a damaged environment with built-in defaults. On a healthy environment it behaves as before. Upstream tested it in QEMU with mocked tools; it has not been booted on the AX3200 yet.
+Import `916763f3` from Dreyk007's `xq-25.12`. `bootcount` now leaves a damaged or unreadable U-Boot environment alone, checks every value it writes, and logs `nvram verified` only when all eight values are confirmed. Before, it could overwrite a damaged environment with built-in defaults. On a healthy environment it behaves as before. Upstream tested it in QEMU with mocked tools. R21 logs `nvram verified` on a healthy environment; a damaged one has not been tested on the AX3200.
 
 ## Defaults for clean installations (2026-12-30)
 
@@ -236,14 +236,37 @@ Import `4853e338` and `556638fb` from Dreyk007's `xq-25.12`. Both run only on a 
 - the DoH cleanup leaves dnsmasq instances alone that the DoH proxy does not manage;
 - DHCP option 42 announces the router as time server only while it serves the time to the LAN.
 
-A clean installation with the image's own settings gets the same result as before. The difference shows only when the settings differ at the first boot. Checked by running the old and the new script against a mocked `uci`; not booted on the AX3200 yet. The matching QEMU bench cases were not imported, because the bench of this branch is older.
+A clean installation with the image's own settings gets the same result as before. The difference shows only when the settings differ at the first boot. Checked by running the old and the new script against a mocked `uci`. R21 booted with kept settings, which skips this code, so a clean installation remains to be tested. The matching QEMU bench cases were not imported, because the bench of this branch is older.
 
 ## Automatic channel without radar channels (2026-12-30)
 
-Import `995111dc` from Dreyk007's `xq-25.12`. When automatic selection may not use radar channels, the width fallback no longer counts blocks that contain them. Before, the radio could stay down in countries where only a narrower width was possible. In Spain, channels 36-48 allow 80 MHz without radar, so nothing changes. `hostapd.uc` is identical to that commit; not built or tested on the AX3200 yet.
+Import `995111dc` from Dreyk007's `xq-25.12`. When automatic selection may not use radar channels, the width fallback no longer counts blocks that contain them. Before, the radio could stay down in countries where only a narrower width was possible. In Spain, channels 36-48 allow 80 MHz without radar, so nothing changes. `hostapd.uc` is identical to that commit. R21 includes it and both radios start on fixed channels; the fallback itself has not been exercised on the AX3200.
 
 ## WNM-Sleep without the extra key exchange (2026-12-30)
 
 Import `8df7639f` from Dreyk007's `xq-25.12`. The 5 GHz network no longer sets `wnm_sleep_mode_no_keys`, so a phone that wakes up gets the group key in the answer instead of a separate handshake that could end in a disconnect. WNM-Sleep itself stays on.
 
-At the owner's request this also applies to kept configurations, as upstream does: the option is removed once from `default_radio0` and `default_radio1`, unless `wpa_disable_eapol_key_retries` is on. This is a deliberate exception to the rule that kept settings stay untouched. Networks with other section names are left alone. Checked with a mocked `uci`; not booted on the AX3200 yet.
+At the owner's request this also applies to kept configurations, as upstream does: the option is removed once from `default_radio0` and `default_radio1`, unless `wpa_disable_eapol_key_retries` is on. This is a deliberate exception to the rule that kept settings stay untouched. Networks with other section names are left alone. Checked with a mocked `uci`. On R21 the option is absent, but it was already absent on R20 in the tested configuration, so its removal has not been observed on the AX3200.
+
+## R21 hardware smoke test (2026-12-31)
+
+**Status: build and initial boot/network smoke test passed with kept settings.** [GitHub Actions run 21](https://github.com/Deci8BelioS/openwrt-ax3200/actions/runs/52854143324) built commit `6b9fbf2dd658691f7a1f068f281818d51274dbb3`. The kernel configuration comparison reports 18 differences from the official SDK, none unexpected, and the build uses the official vermagic. The image was kept as an artifact, not published as a release.
+
+The owner supplied the boot log and the output of a read-only diagnostic script, run about one minute after boot. The device was not accessed directly by an agent. Addresses, names and identifiers are omitted.
+
+| Component | Result |
+| --- | --- |
+| U-Boot environment | `bootcount` logs `nvram verified`; all eight values are correct. |
+| Storage | No bad blocks; maximum erase counter 12. |
+| WAN and DNS | PPPoE connects, ping without loss, DNS over HTTPS answers. |
+| Wi-Fi | Both APs reach `AP-ENABLED`: channel 6 at 20 MHz and channel 48 at 80 MHz. |
+| Offloading | Hardware offload and WED are on. `20-firewall-wifi` reloaded the firewall once at boot, and both AP interfaces are in the flowtable. |
+| Kept settings | The PPPoE connection, DNS rebind exception and time servers survived the upgrade. |
+| Kernel log | No panic, Oops, firmware reset or MDIO timeout. The messages described for R20 appear again. |
+
+### Remaining R21 validation
+
+- Flash once without keeping settings, before any release.
+- Check Wi-Fi with clients: the log contains no client connections yet.
+- Recheck LAN3, which again reported 10 Mbps, with its peer active.
+- The remaining R20 items above still apply.
