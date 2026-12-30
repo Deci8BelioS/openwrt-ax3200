@@ -2,7 +2,7 @@
 
 ## Vanilla branch policy (takes precedence over inherited guidance below)
 
-- Work only on `vanilla`; do not modify `xq-25.12`. Keep upstream research and patch history.
+- Work only on `vanilla-25.12.7`; do not modify `xq-25.12`. Keep upstream research and patch history.
 - Keep official LuCI source unmodified; include Footstrap, Bootstrap, Spanish and DoH, and the agreed CLI tools. Exclude bridger, tcpdump-mini and the custom LuCI apps from the image.
 - Keep `CONFIG_ALL_KMODS=y` and `KALLSYMS` disabled; compare with the official SDK before claiming module compatibility. Keep measured CPU and networking optimizations.
 - Apply new defaults only on positively identified fresh configurations. Preserve retained/restored UCI settings, including open or disabled Wi-Fi networks. Never log or embed generated Wi-Fi keys in firmware.
@@ -106,7 +106,7 @@ documents do not cover.
 
 ## Commits
 
-- For this branch work on `vanilla`. Commit messages: `<area>: <what>` (`build:`, `docs:`, `luci-app-tuning:`,
+- For this branch work on `vanilla-25.12.7`. Commit messages: `<area>: <what>` (`build:`, `docs:`, `luci-app-tuning:`,
   `mediatek: mtk_ppe:` …), a body that explains why, with measurements where they matter.
 - Commits in this fork carry no AI attribution trailers (no `Co-Authored-By`). Use the owner's signing configuration where available; see the Vanilla branch policy above.
 - Combine related commits before they are pushed. Push only when the owner asks; never rewrite
