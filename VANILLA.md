@@ -237,3 +237,7 @@ Import `4853e338` and `556638fb` from Dreyk007's `xq-25.12`. Both run only on a 
 - DHCP option 42 announces the router as time server only while it serves the time to the LAN.
 
 A clean installation with the image's own settings gets the same result as before. The difference shows only when the settings differ at the first boot. Checked by running the old and the new script against a mocked `uci`; not booted on the AX3200 yet. The matching QEMU bench cases were not imported, because the bench of this branch is older.
+
+## Automatic channel without radar channels (2026-12-30)
+
+Import `995111dc` from Dreyk007's `xq-25.12`. When automatic selection may not use radar channels, the width fallback no longer counts blocks that contain them. Before, the radio could stay down in countries where only a narrower width was possible. In Spain, channels 36-48 allow 80 MHz without radar, so nothing changes. `hostapd.uc` is identical to that commit; not built or tested on the AX3200 yet.
