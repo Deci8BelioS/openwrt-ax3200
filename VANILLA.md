@@ -228,3 +228,12 @@ Other feed pins, package selection, MT76 and kernel patches are unchanged. No Lu
 ## U-Boot environment check (2026-12-30)
 
 Import `916763f3` from Dreyk007's `xq-25.12`. `bootcount` now leaves a damaged or unreadable U-Boot environment alone, checks every value it writes, and logs `nvram verified` only when all eight values are confirmed. Before, it could overwrite a damaged environment with built-in defaults. On a healthy environment it behaves as before. Upstream tested it in QEMU with mocked tools; it has not been booted on the AX3200 yet.
+
+## Defaults for clean installations (2026-12-30)
+
+Import `4853e338` and `556638fb` from Dreyk007's `xq-25.12`. Both run only on a fresh configuration:
+
+- the DoH cleanup leaves dnsmasq instances alone that the DoH proxy does not manage;
+- DHCP option 42 announces the router as time server only while it serves the time to the LAN.
+
+A clean installation with the image's own settings gets the same result as before. The difference shows only when the settings differ at the first boot. Checked by running the old and the new script against a mocked `uci`; not booted on the AX3200 yet. The matching QEMU bench cases were not imported, because the bench of this branch is older.
