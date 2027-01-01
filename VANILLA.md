@@ -270,3 +270,9 @@ The owner supplied the boot log and the output of a read-only diagnostic script,
 - Check Wi-Fi with clients: the log contains no client connections yet.
 - Recheck LAN3, which again reported 10 Mbps, with its peer active.
 - The remaining R20 items above still apply.
+
+## CPU temperature in htop (2027-01-01)
+
+Select `libsensors`. The image builds `htop` with sensor support, but `htop` loads the library at run time and the image did not include it, so it could not show the CPU temperature. The option is still off by default in `htop`: F2, Display options, "Also show CPU temperature". The `lm-sensors` tools are not added. Not built yet.
+
+The feeds were checked on the same day against the official `openwrt-25.12` heads and the pins stay as they are. LuCI is already at the head. The 29 newer commits of the packages feed (up to `4b5fdf5`) and the 7 of the routing feed (up to `373928a`) do not touch any package of the image.
