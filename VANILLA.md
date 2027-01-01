@@ -227,7 +227,7 @@ Other feed pins, package selection, MT76 and kernel patches are unchanged. No Lu
 
 ## U-Boot environment check (2026-12-30)
 
-Import `916763f3` from Dreyk007's `xq-25.12`. `bootcount` now leaves a damaged or unreadable U-Boot environment alone, checks every value it writes, and logs `nvram verified` only when all eight values are confirmed. Before, it could overwrite a damaged environment with built-in defaults. On a healthy environment it behaves as before. Upstream tested it in QEMU with mocked tools. R21 logs `nvram verified` on a healthy environment; a damaged one has not been tested on the AX3200.
+Import `916763f3` from Dreyk007's `xq-25.12`. `bootcount` now leaves a damaged or unreadable U-Boot environment alone, checks every value it writes, and logs `nvram verified` only when all eight values are confirmed. Before, it could overwrite a damaged environment with built-in defaults. On a healthy environment it behaves as before. Upstream tested it in QEMU with mocked tools. R21 logs `nvram verified` on a healthy environment; a damaged one has not been tested on the AX3200. See the follow-up of 2027-01-01 at the end of this document.
 
 ## Defaults for clean installations (2026-12-30)
 
@@ -276,3 +276,9 @@ The owner supplied the boot log and the output of a read-only diagnostic script,
 Select `libsensors`. The image builds `htop` with sensor support, but `htop` loads the library at run time and the image did not include it, so it could not show the CPU temperature. The option is still off by default in `htop`: F2, Display options, "Also show CPU temperature". The `lm-sensors` tools are not added. Not built yet.
 
 The feeds were checked on the same day against the official `openwrt-25.12` heads and the pins stay as they are. LuCI is already at the head. The 29 newer commits of the packages feed (up to `4b5fdf5`) and the 7 of the routing feed (up to `373928a`) do not touch any package of the image.
+
+## U-Boot environment: failed single reads (2027-01-01)
+
+Import `f111d094` from Dreyk007's `xq-25.12`, a follow-up to `916763f3`. After the check of the whole environment, `bootcount` read every key again on its own and took a failed read for a wrong value, so it could write the flash although nothing was wrong. It now compares all keys with the one checked read, writes all corrections at once and then checks the whole environment again.
+
+The script is identical to that commit. The old and the new version were compared in seven cases with mocked tools: when the single reads fail, the old one wrote eight times and the new one does not write; two wrong values take one write instead of two; a damaged or unreadable environment is still not written. The source of `fw_setenv` in U-Boot 2025.10, the version of this image, supports the batch write from standard input. Not built or booted on the AX3200 yet.
